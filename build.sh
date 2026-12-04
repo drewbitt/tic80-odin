@@ -5,8 +5,13 @@ cd "$(dirname "$0")"
 # -vet already covers shadowing, unused variables/imports, using-stmt and casts.
 VET=(-vet -vet-tabs -strict-style -warnings-as-errors)
 TARGET=(-target:freestanding_wasm32 -no-entry-point)
-LINK='--import-memory --initial-memory=262144 --max-memory=262144 -z stack-size=106496 --stack-first --no-entry'
-RELEASE=(-o:speed -no-bounds-check -disable-assert -no-type-assert)
+WASM_MEMORY_BYTES=$((4 * 64 * 1024))
+TIC_RAM_BYTES=$((96 * 1024))
+STACK_BYTES=$((10 * 1024))
+LINK="--import-memory --initial-memory=$WASM_MEMORY_BYTES --max-memory=$WASM_MEMORY_BYTES --global-base=$TIC_RAM_BYTES --no-stack-first -z stack-size=$STACK_BYTES --no-entry"
+RELEASE=(-o:speed -no-bounds-check -disable-assert -no-type-assert
+  -extra-linker-flags:"$LINK --strip-all --compress-relocations")
+DEBUG=(-o:minimal -extra-linker-flags:"$LINK")
 # TIC-80 1.4.1 does not round-trip a binary that fills all four 64 KiB banks.
 MAX_WASM_SIZE=262143
 
@@ -36,9 +41,9 @@ build() {
   local size
   need odin
   need wasm-ld
-  odin build . "${TARGET[@]}" -out:"$stage/cart.wasm" -extra-linker-flags:"$LINK" "${VET[@]}" "$@"
+  odin build . "${TARGET[@]}" -out:"$stage/cart.wasm" "${VET[@]}" "$@"
   size=$(wasm_size "$stage/cart.wasm")
-  printf 'built cart.wasm (%s bytes)\n' "$size"
+  printf 'built cart.wasm (%d bytes, %d bytes below the pack limit)\n' "$size" "$((MAX_WASM_SIZE - size))"
 }
 
 need_pack_tools() {
@@ -118,7 +123,7 @@ smoke() {
 
 case "${1:-build}" in
   build) publish_wasm "${RELEASE[@]}" ;;
-  debug) publish_wasm -o:minimal ;;
+  debug) publish_wasm "${DEBUG[@]}" ;;
   check) need odin; odin check . "${TARGET[@]}" "${VET[@]}" ;;
   test) need odin; odin test tests "${VET[@]}" ;;
   pack) publish_cart ;;

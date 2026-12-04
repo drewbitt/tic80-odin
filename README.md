@@ -18,7 +18,7 @@ in TIC-80 after a successful rebuild to load the new code.
 
 | Command | Does |
 |---|---|
-| `./build.sh` | release `cart.wasm`: `-o:speed`, no bounds/type checks or asserts |
+| `./build.sh` | compact release `cart.wasm` with `-o:speed` and stripped symbols |
 | `./build.sh debug` | build with bounds checks and asserts |
 | `./build.sh check` | type-check and vet without linking |
 | `./build.sh test` | run the host tests |
@@ -71,14 +71,19 @@ temporary cart uses your saved assets when present.
 
 ## Limits
 
-- WASM carts link 50 of the 63 functions. `fft*`, `vqt*` and `reset` are Lua/JS
-  only, so FFT visuals and synth carts are out.
-- The module imports four 64 KiB memory pages. TIC-80 owns the first 96 KiB,
-  so `build.sh` uses `--stack-first` and `-z stack-size=106496` to leave 10 KiB
-  of stack above the reserved region. The build limits WASM files to 262,143
-  bytes for packaging in TIC-80 1.4.1.
-- That same region is TIC-80 RAM, so reads need no call: the cart takes input
-  from the gamepad byte at `0xFF80` instead of four `btn()` calls.
+- **Cart size.** Stock TIC-80 1.4.1 can reliably package up to 262,143 bytes of
+  WASM. Release builds strip symbols and compact relocations, then print the
+  remaining budget. Store sprites, maps, sound effects and music in the cart's
+  asset sections to leave more room for code.
+- **RAM.** The module imports four 64 KiB pages. TIC-80 reserves the first 96
+  KiB. Odin's static data starts at 96 KiB and the 10 KiB stack follows it.
+  That leaves up to 150 KiB for static data and any heap you add. Tune `STACK_BYTES`
+  in `build.sh` if your cart needs deeper calls or larger local values. Mapped
+  TIC-80 data such as the gamepad byte at `0xFF80` can be read directly.
+- **Host APIs.** WASM links 50 TIC-80 functions, including `sfx` and `music`.
+  Stock WASM lacks `fft*`, `vqt*` and `reset`. Reset game state in Odin and
+  reload assets with `sync()` as needed. Live FFT or VQT input needs a TIC-80
+  build that exposes those APIs to WASM.
 - Export `TIC` and any optional callbacks (`BOOT`, `BDR`, `SCN`, `MENU`) as `proc "c"`.
   TIC-80 calls them without Odin's hidden context argument; `verify.mjs` checks
   this. Code they call should be `"contextless"`, as `game/` is. Use
