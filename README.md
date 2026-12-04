@@ -1,5 +1,7 @@
 # tic80-odin
 
+[![ci](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml/badge.svg)](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml)
+
 **Write TIC-80 WASM cartridges in [Odin](https://odin-lang.org).**
 
 TIC-80's WASM lane ships starter templates for C, C++, D, Go (TinyGo), Nim, Rust
