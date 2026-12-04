@@ -7,10 +7,14 @@ directional buttons to move a ring through a particle field. It builds to a
 freestanding WASM module and uses no allocator or garbage collector.
 
 ```sh
+mise trust mise.toml
 mise install --locked
-mise run run          # TIC-80 opens; Ctrl+R reloads the latest build
-mise watch build      # in a second terminal: rebuild on every save
+mise run run          # Opens TIC-80
+mise watch build      # Rebuilds on save in a second terminal
 ```
+
+Edit `cart.odin` for drawing and `game/game.odin` for game logic. Press Ctrl+R
+in TIC-80 after a successful rebuild to load the new code.
 
 | Command | Does |
 |---|---|

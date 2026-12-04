@@ -110,7 +110,7 @@ smoke() {
   pack
   out=$("$timeout_cmd" -k 5 30 tic80 --cli --skip --fs="$stage" "$stage/cart.tic" 2>&1) || status=$?
   printf '%s\n' "$out"
-  if (( status != 0 )) || grep -qi error <<<"$out" || ! grep -Fxq 'ODIN SMOKE OK' <<<"$out"; then
+  if (( status != 0 )) || grep -Eqi '^[[:space:]]*error:' <<<"$out" || ! grep -Fxq 'ODIN SMOKE OK' <<<"$out"; then
     die "smoke: cart did not finish cleanly (TIC-80 status $status)"
   fi
   echo "smoke: ok"

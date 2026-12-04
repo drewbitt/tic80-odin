@@ -14,7 +14,7 @@ watchexec = "2.8.0"                                                     # for `m
 
 [hooks]
 # First `cd` into a clone installs the toolchain. Requires mise activation.
-enter = "mise install --quiet"
+enter = "mise install --locked --quiet"
 
 [tasks.build]
 description = "Vet and compile a release cart.wasm"

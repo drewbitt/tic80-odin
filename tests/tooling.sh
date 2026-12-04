@@ -69,10 +69,14 @@ if out=$(PATH="$work/bin:$PATH" REAL_TIC80="$real_tic80" bash build.sh pack 2>&1
 fi
 cmp cart.tic updated.tic
 
-# An oversized input must fail before it can replace a known-good cartridge.
-dd if=/dev/zero of=cart.wasm bs=262145 count=1 2>/dev/null
-if out=$(bash build.sh pack 2>&1) || ! grep -Fq '262145 bytes' <<<"$out"; then
-  printf 'expected oversized pack to fail\n%s\n' "$out" >&2
+# The verifier and packer must agree on the 1.4.1 binary size limit.
+dd if=/dev/zero of=cart.wasm bs=262144 count=1 2>/dev/null
+if out=$(node "$root/verify.mjs" cart.wasm 2>&1) || ! grep -Fq 'at most 262143 WASM bytes' <<<"$out"; then
+  printf 'expected the verifier to reject a full-size binary\n%s\n' "$out" >&2
+  exit 1
+fi
+if out=$(bash build.sh pack 2>&1) || ! grep -Fq '262144 bytes' <<<"$out"; then
+  printf 'expected the packer to reject a full-size binary\n%s\n' "$out" >&2
   exit 1
 fi
 cmp cart.tic updated.tic

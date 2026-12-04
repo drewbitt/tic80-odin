@@ -66,7 +66,8 @@ const EXPORT_SECTION = 7;
 const FUNCTION_KIND = 0;
 const MEMORY_KIND = 2;
 const MEMORY_PAGES = 4;
-const MAX_WASM_SIZE = 256 * 1024;
+// Match build.sh and leave one byte below TIC-80 1.4.1's cart save boundary.
+const MAX_WASM_SIZE = 256 * 1024 - 1;
 
 export const RESERVED_BYTES = 96 * 1024;
 
@@ -184,7 +185,7 @@ function checkInterface(bytes) {
 
 export function loadCart(path, { memory = cartMemory(), onCall } = {}) {
   const bytes = readFileSync(path);
-  if (bytes.length > MAX_WASM_SIZE) throw new Error(`TIC-80 permits at most ${MAX_WASM_SIZE} WASM bytes`);
+  if (bytes.length > MAX_WASM_SIZE) throw new Error(`TIC-80 1.4.1 can package at most ${MAX_WASM_SIZE} WASM bytes`);
   const module = new WebAssembly.Module(bytes);
   const imports = checkInterface(bytes);
   const env = Object.create(null);
