@@ -14,14 +14,19 @@ jobs:
         with:
           release: dev-2026-12
 
-      - name: Install wasm-ld
-        run: sudo apt-get update && sudo apt-get install -y lld
+      - name: Install clang and wasm-ld
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
 
-      - name: Type-check
+      - name: Type-check wasm target
         run: odin check . -target:freestanding_wasm32 -no-entry-point
 
-      - name: Build cartridge
+      - name: Unit tests (host)
+        run: ./build.sh test
+
+      - name: Build cartridge (vet enabled)
         run: ./build.sh
 
-      - name: Verify ABI
+      - name: Verify ABI headlessly
         run: node verify.mjs

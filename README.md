@@ -9,7 +9,7 @@ and Zig. Odin has working `wasm32` output and no template — this is one, verif
 end to end against TIC-80 1.4.1 on wasm3.
 
 The demo is 96 bouncing particles, a rounded-rect panel and a player circle in a
-**2.4 KiB** cartridge. No runtime, no garbage collector, no allocator.
+**3.0 KiB** cartridge. No runtime, no garbage collector, no allocator.
 
 ```
 cart odindemo.tic loaded!
@@ -17,11 +17,26 @@ Initializing WASM3 runtime 0x14ebfa0d9010
 ODIN CART BOOTED
 ```
 
+## Layout
+
+```
+cart.odin        callbacks + drawing (thin shim, talks to the console)
+tic80.odin       the 50 API bindings
+game/game.odin   pure logic: state, tick(), bounds — no FFI, no globals
+tests/           @(test) procs for package game, run on the host
+verify.mjs       headless ABI check of cart.wasm
+build.sh         build / test / run
+```
+
+The split is deliberate: `game/` has no console dependency, so it compiles and
+tests on `linux_amd64` while only `cart.odin` is wasm-specific.
+
 ## Requirements
 
 - **Odin** `dev-2026-12` or newer (`freestanding_wasm32` target)
 - **`wasm-ld`** on `PATH` — Odin ships no WASM linker
 - **TIC-80** 1.4+ on `PATH` to import and run the cart
+- **a native `clang`** only if you want to run the host tests
 
 ### Getting the toolchain
 
@@ -29,26 +44,37 @@ With [mise](https://mise.jdx.dev) — pinned in `mise.toml`, one command:
 
 ```sh
 mise install          # odin dev-2026-12
-mise run build        # or: mise run run / verify / check
+mise run build        # also: mise run test / check / verify / run
 ```
 
 `wasm-ld` is not a mise tool; pick whichever install path your OS has:
 
 | Platform | Command | Size |
 |---|---|---|
-| Debian / Ubuntu | `sudo apt install lld` | ~31 MB (lld + libLLVM) |
+| Debian / Ubuntu | `sudo apt install clang lld` | ~31 MB (lld + libLLVM) |
 | macOS | `brew install lld` | similar |
 | No root | [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) tarball, add `bin/` to `PATH` | ~190 MB |
 
 Any LLVM `lld` from 15 onward works; the wasi-sdk route is only attractive when
 you cannot install system packages, since none of the sysroot is used.
 
-## Build
+## Build, test, run
 
 ```sh
-./build.sh            # writes cart.wasm
-./build.sh run        # ...and imports it into cart.tic, then runs it
+./build.sh            # vet + build cart.wasm
+./build.sh test       # host-side unit tests for game/
+./build.sh run        # build, import into cart.tic, then run in TIC-80
 ```
+
+Builds run with Odin's linter on:
+
+```
+-vet -vet-style -vet-shadowing -vet-semicolon -vet-unused -vet-using-stmt
+```
+
+`-vet-semicolon` and `-vet-style` are the ones that keep the tree tidy —
+they reject stray semicolons and non-tab indentation. `odin strip-semicolon`
+rewrites a file in place if you inherit code that trips them.
 
 Or by hand:
 
@@ -72,7 +98,7 @@ match TIC-80's four pages exactly.
 ## Verify without a display
 
 `verify.mjs` instantiates the module in Node with a stub `env`, fills TIC's
-96 KiB with `0xAA`, runs `BOOT` and five ticks, then asserts:
+96 KiB with `0xAA`, runs `BOOT` and eight ticks, then asserts:
 
 - imports are exactly `env.memory` plus API functions
 - every string pointer passed to `print`/`trace` is `>= 98304`
@@ -81,6 +107,9 @@ match TIC-80's four pages exactly.
 ```sh
 node verify.mjs
 ```
+
+This is the check that turns wasm3's opaque `function signature mismatch` into a
+named failure.
 
 ## API coverage: 50 of 63 functions
 
@@ -118,6 +147,22 @@ wasm3, with no function name.
   `@(link_name = "map") map_ :: proc(...) ---`.
 - Export callbacks with `@(export) BOOT` / `@(export) TIC`.
 - Use `i32` for `bool` returns: TIC-80's raw linker table treats them as `i`.
+- **Test files must live in a separate package.** A `*_test.odin` file inside
+  `game/` is compiled into the cartridge, which drags `core:testing` (and
+  `core:os`, `core:thread`) into a freestanding wasm build and fails. Hence
+  `tests/` as `package game_test`.
+- Host tests link with `clang`, so a wasi-sdk `clang` first on `PATH` makes
+  `odin test` try to link x86 objects with wasm-ld. Run tests with the system
+  clang ahead of any wasm toolchain.
+
+## Editor and formatting
+
+- **OLS** — `DanielGavin/ols`, the Odin language server (completion, goto,
+  hover, formatting). Vendor it under `ols.json` for per-project settings.
+- **odinfmt** — ships in the OLS repository (`./odinfmt.sh` builds it);
+  configure with `odinfmt.json`.
+- **`odin doc`** — generates docs from the source; `odin check` is the 20 ms
+  type-check used as the CI gate before linking.
 
 ## Cartridge limits
 
