@@ -1,7 +1,7 @@
 package game_test
 
-import "core:testing"
 import "../game"
+import "core:testing"
 
 @(test)
 test_new_world_is_deterministic :: proc(t: ^testing.T) {

@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Reads mise.toml + mise.lock: installs Odin, wasi-sdk (wasm-ld) and TIC-80.
+      # Reads mise.toml + mise.lock: Odin, wasi-sdk (wasm-ld), TIC-80, odinfmt,
+      # actionlint, shellcheck and wasm-tools.
       - uses: jdx/mise-action@v5
         with:
           install_args: --locked
@@ -27,9 +28,14 @@ jobs:
       - name: Native clang for host tests
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
 
+      - name: Formatting
+        run: |
+          odinfmt -w .
+          git diff --exit-code
+
       - run: mise run check
       - run: mise run test
-      - run: mise run build
+      - run: mise run lint
       - run: mise run verify
 
       - uses: actions/upload-artifact@v7

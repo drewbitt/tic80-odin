@@ -15,12 +15,7 @@ BOOT :: proc() {
 }
 
 read_input :: proc() -> game.Input {
-	return {
-		up = btn(0) != 0,
-		down = btn(1) != 0,
-		left = btn(2) != 0,
-		right = btn(3) != 0,
-	}
+	return {up = btn(0) != 0, down = btn(1) != 0, left = btn(2) != 0, right = btn(3) != 0}
 }
 
 draw :: proc(w: ^game.World) {

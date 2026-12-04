@@ -8,6 +8,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+command -v odin >/dev/null || {
+  echo "odin not on PATH — run: mise install" >&2
+  exit 1
+}
+
 VET=(-vet -vet-style -vet-shadowing -vet-semicolon -vet-unused -vet-using-stmt)
 WASM=(
   -target:freestanding_wasm32

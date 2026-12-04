@@ -12,9 +12,9 @@ Input :: struct {
 }
 
 Particle :: struct {
-	pos:    Vec2,
-	vel:    Vec2,
-	color:  i8,
+	pos:   Vec2,
+	vel:   Vec2,
+	color: i8,
 }
 
 COUNT :: 96
@@ -32,7 +32,7 @@ new_world :: proc() -> World {
 	w.player = {120, 68}
 	for i in 0 ..< COUNT {
 		w.particles[i] = {
-			pos   = {f32((i*37) % 232) + 4, f32((i*53) % 128) + 4},
+			pos   = {f32((i * 37) % 232) + 4, f32((i * 53) % 128) + 4},
 			vel   = {0.7 + f32(i % 5) * 0.15, 0.5 + f32(i % 7) * 0.12},
 			color = i8(1 + i % 15),
 		}

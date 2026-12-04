@@ -2,6 +2,53 @@
 
 lockfile_version = 5
 
+[[tools.actionlint]]
+version = "1.7.12"
+backend = "aqua:rhysd/actionlint"
+specifiers = ["1.7.12"]
+
+[tools.actionlint."platforms.linux-arm64"]
+checksum = "sha256:325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924897"
+provenance = "github-attestations"
+
+[tools.actionlint."platforms.linux-arm64-musl"]
+checksum = "sha256:325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924897"
+provenance = "github-attestations"
+
+[tools.actionlint."platforms.linux-x64"]
+checksum = "sha256:8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924896"
+provenance = "github-attestations"
+
+[tools.actionlint."platforms.linux-x64-musl"]
+checksum = "sha256:8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924896"
+provenance = "github-attestations"
+
+[tools.actionlint."platforms.macos-arm64"]
+checksum = "sha256:aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924893"
+provenance = "github-attestations"
+
+[tools.actionlint."platforms.macos-x64"]
+checksum = "sha256:5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924880"
+provenance = "github-attestations"
+
+[tools.actionlint."platforms.windows-x64"]
+checksum = "sha256:6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_windows_amd64.zip"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924919"
+provenance = "github-attestations"
+
 [[tools."github:WebAssembly/wasi-sdk"]]
 version = "wasi-sdk-34"
 backend = "github:WebAssembly/wasi-sdk"
@@ -137,3 +184,143 @@ checksum = "sha256:d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2dda
 checksum_source = "mise-versions"
 url = "https://github.com/odin-lang/Odin/releases/download/dev-2026-12/odin-windows-amd64-dev-2026-12.zip"
 url_api = "https://api.github.com/repos/odin-lang/Odin/releases/assets/817226882"
+
+[[tools.ols]]
+version = "dev-2026-11"
+backend = "github:DanielGavin/ols"
+specifiers = ["dev-2026-11"]
+
+[tools.ols."platforms.linux-arm64"]
+checksum = "sha256:8de688ef2cf502047334b4203d8945c8edfe883ea4c3203c589ff3727792bb61"
+checksum_source = "mise-versions"
+url = "https://github.com/DanielGavin/ols/releases/download/dev-2026-11/ols-arm64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/DanielGavin/ols/releases/assets/773828189"
+
+[tools.ols."platforms.linux-arm64-musl"]
+checksum = "sha256:8de688ef2cf502047334b4203d8945c8edfe883ea4c3203c589ff3727792bb61"
+checksum_source = "mise-versions"
+url = "https://github.com/DanielGavin/ols/releases/download/dev-2026-11/ols-arm64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/DanielGavin/ols/releases/assets/773828189"
+
+[tools.ols."platforms.linux-x64"]
+checksum = "sha256:7503771000baeba08590461ce81141654fb83a6161344e381dae7a8e9336d7d2"
+url = "https://github.com/DanielGavin/ols/releases/download/dev-2026-11/ols-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/DanielGavin/ols/releases/assets/773828304"
+
+[tools.ols."platforms.linux-x64-musl"]
+checksum = "sha256:7503771000baeba08590461ce81141654fb83a6161344e381dae7a8e9336d7d2"
+checksum_source = "mise-versions"
+url = "https://github.com/DanielGavin/ols/releases/download/dev-2026-11/ols-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/DanielGavin/ols/releases/assets/773828304"
+
+[tools.ols."platforms.macos-arm64"]
+checksum = "sha256:432e1a3cecfbdaa6d3eb3a5d2368138d5bf7abb397391915eabbdc8569b3890f"
+checksum_source = "mise-versions"
+url = "https://github.com/DanielGavin/ols/releases/download/dev-2026-11/ols-arm64-darwin.zip"
+url_api = "https://api.github.com/repos/DanielGavin/ols/releases/assets/773828156"
+
+[tools.ols."platforms.macos-x64"]
+checksum = "sha256:4d6681fd88e743241cc0e1f85daaea5596f1f0ca9e842a4e50ad830e7658cfce"
+checksum_source = "mise-versions"
+url = "https://github.com/DanielGavin/ols/releases/download/dev-2026-11/ols-x86_64-darwin.zip"
+url_api = "https://api.github.com/repos/DanielGavin/ols/releases/assets/773828228"
+
+[tools.ols."platforms.windows-x64"]
+checksum = "sha256:1d8acb56293a09b89a6847d431a2eaddcc4654ec3f4de1b9cfa3d03bae12ab08"
+checksum_source = "mise-versions"
+url = "https://github.com/DanielGavin/ols/releases/download/dev-2026-11/ols-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/DanielGavin/ols/releases/assets/773828259"
+
+[[tools.shellcheck]]
+version = "0.12.0"
+backend = "aqua:koalaman/shellcheck"
+specifiers = ["0.12.0"]
+
+[tools.shellcheck."platforms.linux-arm64"]
+checksum = "sha256:ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569078"
+
+[tools.shellcheck."platforms.linux-arm64-musl"]
+checksum = "sha256:ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569078"
+
+[tools.shellcheck."platforms.linux-x64"]
+checksum = "sha256:28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569156"
+
+[tools.shellcheck."platforms.linux-x64-musl"]
+checksum = "sha256:28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569156"
+
+[tools.shellcheck."platforms.macos-arm64"]
+checksum = "sha256:4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569010"
+
+[tools.shellcheck."platforms.macos-x64"]
+checksum = "sha256:31b90f7479ff233e612e5a30b8120bd16194bc7453e9dfdbec40328ad791850a"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.x86_64.tar.xz"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569011"
+
+[tools.shellcheck."platforms.windows-x64"]
+checksum = "sha256:42c9b96f4fe8a066c2895af28eb6ddfc95cc90ec17d0b7ddb8ced40237418507"
+checksum_source = "mise-versions"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.zip"
+url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569174"
+
+[[tools.wasm-tools]]
+version = "1.264.0"
+backend = "aqua:bytecodealliance/wasm-tools"
+specifiers = ["1.264.0"]
+
+[tools.wasm-tools."platforms.linux-arm64"]
+checksum = "sha256:1646cc35fb7c740c466595608588ee82e98b09f46b3976c6c79340c942df5bda"
+url = "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-aarch64-linux.tar.gz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasm-tools/releases/assets/823973370"
+provenance = "github-attestations"
+
+[tools.wasm-tools."platforms.linux-arm64-musl"]
+checksum = "sha256:1646cc35fb7c740c466595608588ee82e98b09f46b3976c6c79340c942df5bda"
+url = "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-aarch64-linux.tar.gz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasm-tools/releases/assets/823973370"
+provenance = "github-attestations"
+
+[tools.wasm-tools."platforms.linux-x64"]
+checksum = "sha256:cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1"
+url = "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasm-tools/releases/assets/823973448"
+provenance = "github-attestations"
+
+[tools.wasm-tools."platforms.linux-x64-musl"]
+checksum = "sha256:cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1"
+url = "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasm-tools/releases/assets/823973448"
+provenance = "github-attestations"
+
+[tools.wasm-tools."platforms.macos-arm64"]
+checksum = "sha256:d62e818727b3ee2d7c90835ab8cf6f0c5aea3eb14e02ea883dc8332b8ee6a3f1"
+url = "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-aarch64-macos.tar.gz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasm-tools/releases/assets/823973362"
+provenance = "github-attestations"
+
+[tools.wasm-tools."platforms.macos-x64"]
+checksum = "sha256:e020bcf6662325d98a3d95ada4650e8195aad2e466458b08d967b75ca02e8192"
+url = "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-macos.tar.gz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasm-tools/releases/assets/823973455"
+provenance = "github-attestations"
+
+[tools.wasm-tools."platforms.windows-x64"]
+checksum = "sha256:6426c58f28d0b835967e68a82f3b0d34e73371b5095df0c58d4b374731fc2d45"
+url = "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-windows.zip"
+url_api = "https://api.github.com/repos/bytecodealliance/wasm-tools/releases/assets/823973463"
+provenance = "github-attestations"

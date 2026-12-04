@@ -36,8 +36,11 @@ const env = new Proxy(
 
 const inst = new WebAssembly.Instance(mod, { env });
 const fail = [];
-if (!exports.includes("TIC")) fail.push("no TIC export");
+for (const name of ["BOOT", "TIC"]) if (!exports.includes(name)) fail.push(`no ${name} export`);
 if (!imports.some((i) => i.name === "memory")) fail.push("memory is not imported");
+if (memory.buffer.byteLength !== 256 * 1024) {
+  fail.push(`memory is ${memory.buffer.byteLength} bytes, want 262144`);
+}
 
 inst.exports.BOOT?.();
 for (let i = 0; i < 8; i++) inst.exports.TIC();

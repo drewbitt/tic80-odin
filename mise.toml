@@ -1,8 +1,12 @@
 [tools]
-# `mise install` fetches all three; `mise install --locked` honours mise.lock.
+# `mise install` fetches these; `mise install --locked` honours mise.lock.
 odin = "dev-2026-12"
-"github:WebAssembly/wasi-sdk" = "wasi-sdk-34" # supplies wasm-ld and clang
+"github:WebAssembly/wasi-sdk" = "wasi-sdk-34" # wasm-ld and clang
 "github:nesbox/TIC-80" = "1.4.1"             # the console, for `mise run run`
+ols = "dev-2026-11"                          # ships odinfmt
+actionlint = "1.7.12"
+shellcheck = "0.12.0"
+wasm-tools = "1.264.0"
 
 [hooks]
 # First `cd` into a clone installs the toolchain. Requires mise activation.
@@ -29,7 +33,27 @@ run = "odin check . -target:freestanding_wasm32 -no-entry-point"
 
 [tasks.verify]
 description = "Instantiate the module in Node and assert the TIC-80 ABI"
+depends = ["build"]
 run = "node verify.mjs"
+
+[tasks.lint]
+description = "actionlint, shellcheck, and wasm-tools on the built module"
+depends = ["build"]
+run = """
+set -eu
+actionlint
+shellcheck build.sh
+wasm-tools validate cart.wasm
+"""
+
+[tasks.fmt]
+description = "Format .odin files in place"
+run = "odinfmt -w ."
+
+[tasks.bench]
+description = "Ticks per second in Node, no console overhead"
+depends = ["build"]
+run = "node bench.mjs"
 
 [tasks.run]
 description = "Build, import into cart.tic, and run in TIC-80"
@@ -37,5 +61,5 @@ run = './build.sh && tic80 --skip --fs=. --cmd "load cart.tic & import binary ca
 
 # Mirrors the GitHub workflow so you can run it before pushing.
 [tasks.ci]
-description = "check → test → build → verify"
-depends = ["check", "test", "build", "verify"]
+description = "fmt → check → test → lint → verify"
+depends = ["check", "test", "lint", "verify"]

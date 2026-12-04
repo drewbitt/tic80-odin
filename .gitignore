@@ -1,4 +1,4 @@
-cart.wasm
-*.tic
+# build output
 *.wasm
+*.tic
 .local/
