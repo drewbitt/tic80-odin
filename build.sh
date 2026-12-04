@@ -90,7 +90,7 @@ publish_wasm() (
   mv -f "$stage/cart.wasm" cart.wasm
 )
 
-publish_cart() {
+publish_cart() (
   need_pack_tools
   if [[ ! -f cart.wasm ]]; then
     publish_wasm "${RELEASE[@]}"
@@ -100,6 +100,20 @@ publish_cart() {
   pack
   mv -f "$stage/cart.tic" cart.tic
   echo 'packed cart.tic'
+)
+
+smoke() {
+  local out status=0
+  need_pack_tools
+  make_stage
+  build "${RELEASE[@]}" -define:TIC80_SMOKE=true
+  pack
+  out=$("$timeout_cmd" -k 5 30 tic80 --cli --skip --fs="$stage" "$stage/cart.tic" 2>&1) || status=$?
+  printf '%s\n' "$out"
+  if (( status != 0 )) || grep -qi error <<<"$out" || ! grep -Fxq 'ODIN SMOKE OK' <<<"$out"; then
+    die "smoke: cart did not finish cleanly (TIC-80 status $status)"
+  fi
+  echo "smoke: ok"
 }
 
 case "${1:-build}" in
@@ -108,23 +122,11 @@ case "${1:-build}" in
   check) need odin; odin check . "${TARGET[@]}" "${VET[@]}" ;;
   test) need odin; odin test tests "${VET[@]}" ;;
   pack) publish_cart ;;
-  smoke)
-    need_pack_tools
-    make_stage
-    build "${RELEASE[@]}" -define:TIC80_SMOKE=true
-    pack
-    status=0
-    out=$("$timeout_cmd" -k 5 30 tic80 --cli --skip --fs="$stage" "$stage/cart.tic" 2>&1) || status=$?
-    printf '%s\n' "$out"
-    if (( status != 0 )) || grep -qi error <<<"$out" || ! grep -Fxq 'ODIN SMOKE OK' <<<"$out"; then
-      die "smoke: cart did not finish cleanly (TIC-80 status $status)"
-    fi
-    echo "smoke: ok"
-    ;;
+  smoke) smoke ;;
   run)
     publish_cart
     # --keepcmd replays the command on every Ctrl+R, picking up a fresh cart.wasm.
-    tic80 --skip --fs=. --keepcmd --cmd "load cart.tic & import binary cart.wasm & run"
+    exec tic80 --skip --fs=. --keepcmd --cmd "load cart.tic & import binary cart.wasm & run"
     ;;
   *) echo "usage: $0 [build|debug|check|test|pack|smoke|run]" >&2; exit 2 ;;
 esac

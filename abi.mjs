@@ -58,6 +58,13 @@ const api = new Map(Object.entries({
 const callbacks = new Map(Object.entries({ BOOT: "v()", TIC: "v()", BDR: "v(i)", SCN: "v(i)", MENU: "v(i)" }));
 const valueTypes = { 0x7f: "i", 0x7e: "I", 0x7d: "f", 0x7c: "F" };
 const text = new TextDecoder("utf-8", { ignoreBOM: true });
+const TYPE_SECTION = 1;
+const IMPORT_SECTION = 2;
+const FUNCTION_SECTION = 3;
+const MEMORY_SECTION = 5;
+const EXPORT_SECTION = 7;
+const FUNCTION_KIND = 0;
+const MEMORY_KIND = 2;
 const MEMORY_PAGES = 4;
 const MAX_WASM_SIZE = 256 * 1024;
 
@@ -106,57 +113,68 @@ function readType(section) {
   return `${results}(${params})`;
 }
 
-function checkInterface(bytes) {
+function readSections(bytes) {
   const module = reader(bytes.subarray(8));
-  const imports = [];
-  const functions = [];
-  let types = [];
-  let hasMemory = false;
-  let hasTic = false;
-
+  const sections = new Map();
   while (!module.done()) {
     const id = module.byte();
-    const section = reader(module.take(module.u32()));
-    if (id === 1) {
-      types = section.vector(() => readType(section));
-    } else if (id === 2) {
-      const count = section.u32();
-      for (let i = 0; i < count; i++) {
-        const namespace = section.name();
-        const name = section.name();
-        const kind = section.byte();
-        if (namespace === "env" && kind === 2 && name === "memory" && !hasMemory) {
-          if (section.u32() !== 1 || section.u32() !== MEMORY_PAGES || section.u32() !== MEMORY_PAGES) {
-            throw new Error("env.memory must be an unshared 32-bit memory with min and max of 4 pages");
-          }
-          hasMemory = true;
-        } else if (namespace === "env" && kind === 0 && api.has(name)) {
-          const signature = types[section.u32()];
-          const expected = api.get(name);
-          if (signature !== expected) throw new Error(`env.${name} has signature ${signature}, expected ${expected}`);
-          functions.push(signature);
-        } else {
-          throw new Error(`Unsupported TIC-80 import ${namespace}.${name}`);
-        }
-        imports.push(name);
+    const data = module.take(module.u32());
+    if (id !== 0) sections.set(id, data); // Custom sections may repeat.
+  }
+  // Each ABI section starts with a count. A missing section has zero entries.
+  const empty = Uint8Array.of(0);
+  return (id) => reader(sections.get(id) ?? empty);
+}
+
+function checkInterface(bytes) {
+  const section = readSections(bytes);
+  const typeSection = section(TYPE_SECTION);
+  const types = typeSection.vector(() => readType(typeSection));
+  const imports = [];
+  const functionTypes = [];
+  let hasMemory = false;
+
+  const importSection = section(IMPORT_SECTION);
+  const importCount = importSection.u32();
+  for (let i = 0; i < importCount; i++) {
+    const namespace = importSection.name();
+    const name = importSection.name();
+    const kind = importSection.byte();
+    const expected = api.get(name);
+    if (namespace === "env" && kind === MEMORY_KIND && name === "memory" && !hasMemory) {
+      if (importSection.u32() !== 1 || importSection.u32() !== MEMORY_PAGES || importSection.u32() !== MEMORY_PAGES) {
+        throw new Error("env.memory must be an unshared 32-bit memory with min and max of 4 pages");
       }
-    } else if (id === 3) {
-      for (const type of section.vector(section.u32)) functions.push(types[type]);
-    } else if (id === 5 && section.u32() !== 0) {
-      throw new Error("TIC-80 carts must import their only memory from env.memory");
-    } else if (id === 7) {
-      const count = section.u32();
-      for (let i = 0; i < count; i++) {
-        const name = section.name();
-        const kind = section.byte();
-        const index = section.u32();
-        if (!callbacks.has(name)) continue;
-        const expected = callbacks.get(name);
-        const signature = kind === 0 ? functions[index] : "a non-function export";
-        if (signature !== expected) throw new Error(`${name} has ${signature}, expected ${expected} (use proc "c")`);
-        if (name === "TIC") hasTic = true;
-      }
+      hasMemory = true;
+    } else if (namespace === "env" && kind === FUNCTION_KIND && expected) {
+      const signature = types[importSection.u32()];
+      if (signature !== expected) throw new Error(`env.${name} has signature ${signature}, expected ${expected}`);
+      functionTypes.push(signature);
+    } else {
+      throw new Error(`Unsupported TIC-80 import ${namespace}.${name}`);
     }
+    imports.push(name);
+  }
+
+  // WASM function indices start with imports, then continue with definitions.
+  const functionSection = section(FUNCTION_SECTION);
+  for (const type of functionSection.vector(functionSection.u32)) functionTypes.push(types[type]);
+  if (section(MEMORY_SECTION).u32() !== 0) {
+    throw new Error("TIC-80 carts must import their only memory from env.memory");
+  }
+
+  let hasTic = false;
+  const exportSection = section(EXPORT_SECTION);
+  const exportCount = exportSection.u32();
+  for (let i = 0; i < exportCount; i++) {
+    const name = exportSection.name();
+    const kind = exportSection.byte();
+    const index = exportSection.u32();
+    const expected = callbacks.get(name);
+    if (!expected) continue;
+    const signature = kind === FUNCTION_KIND ? functionTypes[index] : "a non-function export";
+    if (signature !== expected) throw new Error(`${name} has ${signature}, expected ${expected} (use proc "c")`);
+    if (name === "TIC") hasTic = true;
   }
 
   if (!hasMemory) throw new Error("Missing env.memory import");
