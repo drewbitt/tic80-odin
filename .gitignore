@@ -2,4 +2,5 @@
 *.wasm
 *.tic
 .local/
+.tic80-build.*/
 .env

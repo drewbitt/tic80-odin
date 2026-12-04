@@ -7,10 +7,9 @@ import "core:testing"
 test_new_world_is_deterministic :: proc(t: ^testing.T) {
 	a := game.new_world()
 	b := game.new_world()
-	testing.expect_value(t, a.frame, 0)
 	testing.expect_value(t, a.player, b.player)
 	for i in 0 ..< game.COUNT {
-		testing.expect_value(t, a.particles[i].pos, b.particles[i].pos)
+		testing.expect_value(t, a.particles[i], b.particles[i])
 	}
 }
 
@@ -18,14 +17,23 @@ test_new_world_is_deterministic :: proc(t: ^testing.T) {
 test_particles_stay_in_bounds :: proc(t: ^testing.T) {
 	w := game.new_world()
 	for _ in 0 ..< 1200 {
+		for p, i in w.particles {
+			testing.expectf(
+				t,
+				p.pos.x >= game.BOUNCE_MIN.x && p.pos.x <= game.BOUNCE_MAX.x,
+				"particle %d x=%v",
+				i,
+				p.pos.x,
+			)
+			testing.expectf(
+				t,
+				p.pos.y >= game.BOUNCE_MIN.y && p.pos.y <= game.BOUNCE_MAX.y,
+				"particle %d y=%v",
+				i,
+				p.pos.y,
+			)
+		}
 		game.tick(&w, {})
-	}
-	// One step of overshoot is allowed before the velocity flips.
-	lo := game.BOUNCE_MIN - 2
-	hi := game.BOUNCE_MAX + 2
-	for p, i in w.particles {
-		testing.expectf(t, p.pos.x >= lo.x && p.pos.x <= hi.x, "particle %d x=%v", i, p.pos.x)
-		testing.expectf(t, p.pos.y >= lo.y && p.pos.y <= hi.y, "particle %d y=%v", i, p.pos.y)
 	}
 }
 
@@ -51,10 +59,9 @@ test_input_matches_gamepad_bits :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_frame_advances_once_per_tick :: proc(t: ^testing.T) {
+test_opposite_inputs_cancel :: proc(t: ^testing.T) {
 	w := game.new_world()
-	for i in 1 ..= 7 {
-		game.tick(&w, {})
-		testing.expect_value(t, w.frame, i32(i))
-	}
+	start := w.player
+	game.tick(&w, {.Up, .Down, .Left, .Right})
+	testing.expect_value(t, w.player, start)
 }

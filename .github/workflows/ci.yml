@@ -29,15 +29,13 @@ jobs:
           odinfmt -w .
           git diff --exit-code
 
-      - run: mise run check
-      - run: mise run test
-      - run: mise run lint
-      - run: mise run verify
-      - run: mise run smoke
+      - run: mise run ci
 
       - uses: actions/upload-artifact@v7
         with:
-          name: cart-wasm
-          path: cart.wasm
+          name: tic80-cart
+          path: |
+            cart.wasm
+            cart.tic
           if-no-files-found: error
           retention-days: 14

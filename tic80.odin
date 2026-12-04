@@ -4,8 +4,8 @@
 // where wasm.c reads i32: both lower to a wasm i32. Defaults of -1 are the
 // "use TIC-80's default" values wasm.c checks for.
 // Not linked for WASM carts: fft, fftr, fftrs, ffts, vqt*, reset.
-// Optional exports TIC-80 looks up: BDR(row: i32), SCN(row: i32), MENU(index: i32),
-// all `proc "c"`. Export BDR/SCN only when used: each runs once per scanline.
+// Optional exports: BOOT(), BDR(row: i32), SCN(row: i32), MENU(index: i32).
+// Export BDR/SCN only when used: each runs once per scanline.
 package cart
 
 foreign import env "env"
@@ -16,7 +16,7 @@ Mouse :: struct {
 	left, middle, right: bool,
 }
 
-// TIC-80 RAM sits at the start of linear memory, so these read it with no call.
+// TIC-80 RAM sits at the start of linear memory. Player indices are 0–3.
 GAMEPADS :: 0xFF80
 
 gamepad :: #force_inline proc "contextless" (player: int = 0) -> u8 {

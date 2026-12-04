@@ -1,0 +1,183 @@
+import { readFileSync } from "node:fs";
+
+// TIC-80 v1.4.1 src/api/wasm.c linkTicAPI, with pointer types written as i32.
+// i = i32, I = i64, f = f32, F = f64, v = void.
+const api = new Map(Object.entries({
+  btn: "i(i)",
+  btnp: "i(iii)",
+  btnr: "i(i)",
+  clip: "v(iiii)",
+  cls: "v(i)",
+  circ: "v(iiii)",
+  circb: "v(iiii)",
+  elli: "v(iiiii)",
+  ellib: "v(iiiii)",
+  exit: "v()",
+  fget: "i(ii)",
+  fset: "v(iii)",
+  font: "i(iiiiiiiiii)",
+  key: "i(i)",
+  keyp: "i(iii)",
+  keyr: "i(i)",
+  line: "v(ffffi)",
+  map: "v(iiiiiiiiii)",
+  memcpy: "v(iii)",
+  memset: "v(iii)",
+  mget: "i(ii)",
+  mset: "v(iii)",
+  mouse: "v(i)",
+  music: "v(iiiiiii)",
+  paint: "v(iiii)",
+  pix: "i(iii)",
+  peek: "i(ii)",
+  peek4: "i(i)",
+  peek2: "i(i)",
+  peek1: "i(i)",
+  pmem: "i(iI)",
+  poke: "v(iii)",
+  poke4: "v(ii)",
+  poke2: "v(ii)",
+  poke1: "v(ii)",
+  print: "i(iiiiiii)",
+  rect: "v(iiiii)",
+  rectb: "v(iiiii)",
+  rrect: "v(iiiiiif)",
+  rrectb: "v(iiiiiif)",
+  sfx: "v(iiiiiiii)",
+  spr: "v(iiiiiiiiii)",
+  sync: "v(iii)",
+  time: "f()",
+  tstamp: "i()",
+  trace: "v(ii)",
+  tri: "v(ffffffi)",
+  trib: "v(ffffffi)",
+  ttri: "v(ffffffffffffiiifffi)",
+  vbank: "i(i)",
+}));
+
+const callbacks = new Map(Object.entries({ BOOT: "v()", TIC: "v()", BDR: "v(i)", SCN: "v(i)", MENU: "v(i)" }));
+const valueTypes = { 0x7f: "i", 0x7e: "I", 0x7d: "f", 0x7c: "F" };
+const text = new TextDecoder("utf-8", { ignoreBOM: true });
+const MEMORY_PAGES = 4;
+const MAX_WASM_SIZE = 256 * 1024;
+
+export const RESERVED_BYTES = 96 * 1024;
+
+export function cartMemory() {
+  return new WebAssembly.Memory({ initial: MEMORY_PAGES, maximum: MEMORY_PAGES });
+}
+
+// V8 validates the binary before this reader inspects the ABI sections.
+function reader(bytes) {
+  let offset = 0;
+  const byte = () => {
+    if (offset >= bytes.length) throw new Error("Unexpected end of WASM section");
+    return bytes[offset++];
+  };
+  const u32 = () => {
+    let value = 0;
+    for (let shift = 0; shift < 35; shift += 7) {
+      const part = byte();
+      value += (part & 0x7f) * 2 ** shift;
+      if (part < 0x80) return value;
+    }
+    throw new Error("Invalid WASM u32");
+  };
+  const take = (length) => {
+    if (offset + length > bytes.length) throw new Error("Unexpected end of WASM section");
+    const slice = bytes.subarray(offset, offset + length);
+    offset += length;
+    return slice;
+  };
+  const vector = (read) => Array.from({ length: u32() }, read);
+  const name = () => text.decode(take(u32()));
+  return { byte, u32, take, vector, name, done: () => offset === bytes.length };
+}
+
+function readType(section) {
+  if (section.byte() !== 0x60) throw new Error("Expected a WASM function type");
+  const valueType = () => {
+    const type = valueTypes[section.byte()];
+    if (!type) throw new Error("TIC-80 expects numeric WASM function types");
+    return type;
+  };
+  const params = section.vector(valueType).join("");
+  const results = section.vector(valueType).join("") || "v";
+  return `${results}(${params})`;
+}
+
+function checkInterface(bytes) {
+  const module = reader(bytes.subarray(8));
+  const imports = [];
+  const functions = [];
+  let types = [];
+  let hasMemory = false;
+  let hasTic = false;
+
+  while (!module.done()) {
+    const id = module.byte();
+    const section = reader(module.take(module.u32()));
+    if (id === 1) {
+      types = section.vector(() => readType(section));
+    } else if (id === 2) {
+      const count = section.u32();
+      for (let i = 0; i < count; i++) {
+        const namespace = section.name();
+        const name = section.name();
+        const kind = section.byte();
+        if (namespace === "env" && kind === 2 && name === "memory" && !hasMemory) {
+          if (section.u32() !== 1 || section.u32() !== MEMORY_PAGES || section.u32() !== MEMORY_PAGES) {
+            throw new Error("env.memory must be an unshared 32-bit memory with min and max of 4 pages");
+          }
+          hasMemory = true;
+        } else if (namespace === "env" && kind === 0 && api.has(name)) {
+          const signature = types[section.u32()];
+          const expected = api.get(name);
+          if (signature !== expected) throw new Error(`env.${name} has signature ${signature}, expected ${expected}`);
+          functions.push(signature);
+        } else {
+          throw new Error(`Unsupported TIC-80 import ${namespace}.${name}`);
+        }
+        imports.push(name);
+      }
+    } else if (id === 3) {
+      for (const type of section.vector(section.u32)) functions.push(types[type]);
+    } else if (id === 5 && section.u32() !== 0) {
+      throw new Error("TIC-80 carts must import their only memory from env.memory");
+    } else if (id === 7) {
+      const count = section.u32();
+      for (let i = 0; i < count; i++) {
+        const name = section.name();
+        const kind = section.byte();
+        const index = section.u32();
+        if (!callbacks.has(name)) continue;
+        const expected = callbacks.get(name);
+        const signature = kind === 0 ? functions[index] : "a non-function export";
+        if (signature !== expected) throw new Error(`${name} has ${signature}, expected ${expected} (use proc "c")`);
+        if (name === "TIC") hasTic = true;
+      }
+    }
+  }
+
+  if (!hasMemory) throw new Error("Missing env.memory import");
+  if (!hasTic) throw new Error("Missing TIC export");
+  return imports;
+}
+
+export function loadCart(path, { memory = cartMemory(), onCall } = {}) {
+  const bytes = readFileSync(path);
+  if (bytes.length > MAX_WASM_SIZE) throw new Error(`TIC-80 permits at most ${MAX_WASM_SIZE} WASM bytes`);
+  const module = new WebAssembly.Module(bytes);
+  const imports = checkInterface(bytes);
+  const env = Object.create(null);
+  env.memory = memory;
+  for (const name of imports) {
+    if (name === "memory") continue;
+    env[name] = onCall ? (...args) => {
+      onCall(name, args);
+      return 0;
+    } : () => 0;
+  }
+  const { exports } = new WebAssembly.Instance(module, { env });
+  return { exports, imports };
+}

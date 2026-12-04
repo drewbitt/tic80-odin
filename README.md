@@ -2,12 +2,12 @@
 
 [![ci](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml/badge.svg)](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml)
 
-TIC-80 cartridge template for [Odin](https://odin-lang.org): a WASM module with
-no runtime, GC or allocator. The demo is a particle field and a player circle to
-replace.
+TIC-80 cartridge template for [Odin](https://odin-lang.org). The demo uses the
+directional buttons to move a ring through a particle field. It builds to a
+freestanding WASM module and uses no allocator or garbage collector.
 
 ```sh
-mise install
+mise install --locked
 mise run run          # TIC-80 opens; Ctrl+R reloads the latest build
 mise watch build      # in a second terminal: rebuild on every save
 ```
@@ -18,20 +18,24 @@ mise watch build      # in a second terminal: rebuild on every save
 | `./build.sh debug` | build with bounds checks and asserts |
 | `./build.sh check` | type-check and vet without linking |
 | `./build.sh test` | run the host tests |
-| `./build.sh smoke` | boot the cart in headless TIC-80, fail on any error |
-| `./build.sh run` | import into `cart.tic`, launch; Ctrl+R re-imports |
+| `./build.sh pack` | package the existing `cart.wasm` into `cart.tic`, building first if needed |
+| `./build.sh run` | pack and launch TIC-80. Ctrl+R re-imports `cart.wasm` |
+| `./build.sh smoke` | compile a temporary smoke cart and run it in headless TIC-80 |
 
-`mise run <task>` wraps these and adds `verify`, `lint`, `bench` and `ci`.
+`mise run <task>` adds `verify`, `test:tooling`, `lint`, `bench` and `ci`.
+`verify`, `test:tooling` and `bench` use Node.js. Host tests require a native Clang.
+On macOS, install GNU coreutils for `gtimeout` before packing or running TIC-80.
 
-Without mise: Odin `dev-2026-12`, `wasm-ld` on `PATH`, TIC-80 1.4+.
+For manual setup, use Odin `dev-2026-12`, `wasm-ld` from WASI SDK 34, and
+TIC-80 1.4.1 on `PATH`.
 
 ## Cartridge and assets
 
 `cart.tic` holds sprites, map, sfx and music; importing `cart.wasm` replaces
-only its code. It is created on first run and kept after that, so art drawn in
-TIC-80's editors survives rebuilds. Save (Ctrl+S) before pressing Ctrl+R, which
-reloads the cart from disk. It is git-ignored; remove `*.tic` from `.gitignore`
-to commit your art.
+only its compiled code. Packaging reopens the saved cartridge and verifies the
+embedded WASM byte-for-byte before replacing `cart.tic`. Save (Ctrl+S) before
+pressing Ctrl+R, which reloads assets from disk. Remove `*.tic` from `.gitignore`
+to commit your art. CI publishes both `cart.tic` and `cart.wasm`.
 
 TIC-80's own WASM templates use a text `.wasmp` project instead. Release builds
 can't load those ("only supports binary .png or .tic cartridges"); that needs a
@@ -52,17 +56,26 @@ verify.mjs     headless ABI check
 `game/` makes no console calls, so `odin test tests` runs it natively. Tests need
 their own package: a `*_test.odin` inside `game/` would be compiled into the cart.
 
+`node verify.mjs [cart.wasm]` checks import and callback signatures against the
+TIC-80 1.4.1 link table. It runs eight ticks with stubbed APIs and checks string
+pointers and writes into reserved TIC-80 RAM. If your cart intentionally writes
+to that RAM, adjust the guard in `verify.mjs` for the ranges you use.
+
+The smoke build compiles the current source with `TIC80_SMOKE` enabled. The
+smoke hook in `TIC` signals success after 120 completed frames and exits. The
+temporary cart uses your saved assets when present.
+
 ## Limits
 
 - WASM carts link 50 of the 63 functions. `fft*`, `vqt*` and `reset` are Lua/JS
   only, so FFT visuals and synth carts are out.
-- TIC-80 owns the first 96 KiB of linear memory and swaps it every tick, so the
-  stack has to start above it. `build.sh` handles that with `--stack-first`,
-  `-z stack-size=106496` and `--import-memory`; at address 0 the cart overwrites
-  the tilemap instead of failing.
+- The module imports four 64 KiB memory pages. TIC-80 owns the first 96 KiB,
+  so `build.sh` uses `--stack-first` and `-z stack-size=106496` to leave 10 KiB
+  of stack above the reserved region. The build limits WASM files to 262,143
+  bytes for packaging in TIC-80 1.4.1.
 - That same region is TIC-80 RAM, so reads need no call: the cart takes input
   from the gamepad byte at `0xFF80` instead of four `btn()` calls.
-- Exports (`BOOT`, `TIC`, and optional `BDR`, `SCN`, `MENU`) must be `proc "c"`.
+- Export `TIC` and any optional callbacks (`BOOT`, `BDR`, `SCN`, `MENU`) as `proc "c"`.
   TIC-80 calls them without Odin's hidden context argument; `verify.mjs` checks
   this. Code they call should be `"contextless"`, as `game/` is. Use
   `context = runtime.default_context()` only if you need an allocator.

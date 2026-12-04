@@ -33,15 +33,16 @@ BOUNCE_MAX :: Vec2{234, 130}
 World :: struct {
 	particles: [COUNT]Particle,
 	player:    Vec2,
-	frame:     i32,
 }
 
 // Deterministic layout so tests and carts agree.
 new_world :: proc "contextless" () -> (w: World) {
+	width :: int(BOUNCE_MAX.x - BOUNCE_MIN.x) + 1
+	height :: int(BOUNCE_MAX.y - BOUNCE_MIN.y) + 1
 	w.player = {120, 68}
 	for &p, i in w.particles {
 		p = {
-			pos   = {f32((i * 37) % 232) + 4, f32((i * 53) % 128) + 4},
+			pos   = BOUNCE_MIN + Vec2{f32((i * 37) % width), f32((i * 53) % height)},
 			vel   = {0.7 + f32(i % 5) * 0.15, 0.5 + f32(i % 7) * 0.12},
 			color = i8(1 + i % 15),
 		}
@@ -59,11 +60,14 @@ tick :: proc "contextless" (w: ^World, input: Input) {
 	w.player.x = clamp(w.player.x, PLAYER_MIN.x, PLAYER_MAX.x)
 	w.player.y = clamp(w.player.y, PLAYER_MIN.y, PLAYER_MAX.y)
 
+	lo, hi := BOUNCE_MIN, BOUNCE_MAX
 	for &p in w.particles {
 		p.pos += p.vel
-		if p.pos.x < BOUNCE_MIN.x || p.pos.x > BOUNCE_MAX.x do p.vel.x = -p.vel.x
-		if p.pos.y < BOUNCE_MIN.y || p.pos.y > BOUNCE_MAX.y do p.vel.y = -p.vel.y
+		for axis in 0 ..< len(p.pos) {
+			if p.pos[axis] < lo[axis] || p.pos[axis] > hi[axis] {
+				p.pos[axis] = clamp(p.pos[axis], lo[axis], hi[axis])
+				p.vel[axis] = -p.vel[axis]
+			}
+		}
 	}
-
-	w.frame += 1
 }

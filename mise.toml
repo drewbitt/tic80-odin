@@ -18,13 +18,16 @@ enter = "mise install --quiet"
 
 [tasks.build]
 description = "Vet and compile a release cart.wasm"
-sources = ["*.odin", "game/*.odin", "build.sh"]
-outputs = ["cart.wasm"]
+sources = ["*.odin", "game/*.odin", "build.sh", "mise.toml", "mise.lock"]
 run = "bash build.sh"
 
 [tasks.test]
 description = "Host-side tests for game/ (needs a native clang)"
 run = "bash build.sh test"
+
+[tasks."test:tooling"]
+description = "Regression tests for WASM verification and TIC-80 packaging"
+run = "bash tests/tooling.sh"
 
 [tasks.check]
 description = "Type-check the wasm target without linking"
@@ -36,9 +39,13 @@ depends = ["build"]
 run = "node verify.mjs"
 
 [tasks.smoke]
-description = "Boot the cart in headless TIC-80 and fail on any console error"
-depends = ["build"]
+description = "Build and run a temporary smoke cart in headless TIC-80"
 run = "bash build.sh smoke"
+
+[tasks.pack]
+description = "Package cart.wasm with the assets in cart.tic"
+depends = ["build"]
+run = "bash build.sh pack"
 
 [tasks.lint]
 description = "actionlint, shellcheck, and wasm-tools on the built module"
@@ -46,7 +53,7 @@ depends = ["build"]
 run = """
 set -eu
 actionlint .github/workflows/*.yml
-shellcheck build.sh
+shellcheck build.sh tests/tooling.sh
 wasm-tools validate cart.wasm
 """
 
@@ -66,5 +73,5 @@ run = "bash build.sh run"
 
 # Mirrors the GitHub workflow minus the format check, which rewrites files.
 [tasks.ci]
-description = "check → test → lint → verify → smoke"
-depends = ["check", "test", "lint", "verify", "smoke"]
+description = "Run the build, tests, linters, ABI check, runtime smoke, and packaging"
+depends = ["check", "test", "test:tooling", "lint", "verify", "smoke", "pack"]
