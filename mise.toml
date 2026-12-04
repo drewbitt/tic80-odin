@@ -59,7 +59,7 @@ run = "node bench.mjs"
 description = "Build, import into cart.tic, and run in TIC-80"
 run = './build.sh && tic80 --skip --fs=. --cmd "load cart.tic & import binary cart.wasm & save cart.tic & run"'
 
-# Mirrors the GitHub workflow so you can run it before pushing.
+# Mirrors the GitHub workflow minus the format check, which rewrites files.
 [tasks.ci]
-description = "fmt → check → test → lint → verify"
+description = "check → test → lint → verify"
 depends = ["check", "test", "lint", "verify"]
