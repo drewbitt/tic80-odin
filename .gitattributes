@@ -1,0 +1,4 @@
+# Cartridges and compiled modules are binary; keep diffs text-only.
+*.tic binary
+*.wasm binary
+*.png binary

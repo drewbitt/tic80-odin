@@ -4,9 +4,17 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 
@@ -17,7 +25,7 @@ jobs:
       - name: Install clang and wasm-ld
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld
+          sudo apt-get install -y --no-install-recommends clang lld
 
       - name: Type-check wasm target
         run: odin check . -target:freestanding_wasm32 -no-entry-point
@@ -25,8 +33,16 @@ jobs:
       - name: Unit tests (host)
         run: ./build.sh test
 
-      - name: Build cartridge (vet enabled)
+      - name: Build cartridge
         run: ./build.sh
 
       - name: Verify ABI headlessly
         run: node verify.mjs
+
+      - name: Upload cartridge
+        uses: actions/upload-artifact@v4
+        with:
+          name: cart-wasm
+          path: cart.wasm
+          if-no-files-found: error
+          retention-days: 14

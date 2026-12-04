@@ -2,175 +2,148 @@
 
 [![ci](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml/badge.svg)](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml)
 
-**Write TIC-80 WASM cartridges in [Odin](https://odin-lang.org).**
-
-TIC-80's WASM lane ships starter templates for C, C++, D, Go (TinyGo), Nim, Rust
-and Zig. Odin has working `wasm32` output and no template — this is one, verified
-end to end against TIC-80 1.4.1 on wasm3.
-
-The demo is 96 bouncing particles, a rounded-rect panel and a player circle in a
-**3.0 KiB** cartridge. No runtime, no garbage collector, no allocator.
+TIC-80 ships WASM starter templates for C, C++, D, Go, Nim, Rust and Zig. Odin
+wasn't on the list, so I wrote one. The demo is 96 bouncing particles and a
+player circle in a **1.4 KiB** cartridge, running on the console's wasm3 runtime
+with no garbage collector, no allocator and no runtime preamble.
 
 ```
-cart odindemo.tic loaded!
-Initializing WASM3 runtime 0x14ebfa0d9010
+$ ./build.sh run
+built cart.wasm (1449 bytes)
+cart cart.tic saved!
 ODIN CART BOOTED
 ```
 
-## Layout
+## Quick start
+
+1. Install Odin `dev-2026-12` or newer. With [mise](https://mise.jdx.dev):
+   `mise install`.
+2. Put `wasm-ld` on your `PATH`. `sudo apt install clang lld` (~31 MB) or
+   `brew install lld`; without root, use a
+   [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) tarball (~190 MB)
+   and add its `bin/` to `PATH`. Any LLVM lld from 15 up works.
+3. `./build.sh run` builds, imports the module into `cart.tic` and starts TIC-80.
+
+`./build.sh` alone writes `cart.wasm`. `./build.sh debug` keeps bounds checks and
+asserts; `./build.sh test` runs the host tests and needs a native `clang`.
+
+## What's in the box
 
 ```
-cart.odin        callbacks + drawing (thin shim, talks to the console)
-tic80.odin       the 50 API bindings
-game/game.odin   pure logic: state, tick(), bounds — no FFI, no globals
-tests/           @(test) procs for package game, run on the host
-verify.mjs       headless ABI check of cart.wasm
-build.sh         build / test / run
+cart.odin             callbacks and drawing; the only file that touches the console
+tic80.odin            the 50 API bindings, corrected against wasm.c
+game/game.odin        pure logic: World, tick(), bounds. No FFI, no globals
+tests/game_test.odin  @(test) procs; separate package so the cart never sees them
+verify.mjs            headless ABI check
+build.sh              build / debug / test / run
+mise.toml             pinned Odin, task runner
+ols.json              language server settings
+odinfmt.json          formatter settings
 ```
 
-The split is deliberate: `game/` has no console dependency, so it compiles and
-tests on `linux_amd64` while only `cart.odin` is wasm-specific.
+`game/` has no console dependency. That's what lets `odin test tests` compile and
+run on `linux_amd64` while only `cart.odin` is wasm-specific.
 
-## Requirements
+## The linker flags
 
-- **Odin** `dev-2026-12` or newer (`freestanding_wasm32` target)
-- **`wasm-ld`** on `PATH` — Odin ships no WASM linker
-- **TIC-80** 1.4+ on `PATH` to import and run the cart
-- **a native `clang`** only if you want to run the host tests
+TIC-80 owns the first 96 KiB of linear memory and copies its RAM in and out
+around every tick. A cart that puts its stack or statics at address 0 overwrites
+the tilemap, which looks like a graphics bug and isn't.
 
-### Getting the toolchain
+`--stack-first` with `-z stack-size=106496` starts the stack above that region.
+`--import-memory` makes the module use TIC-80's memory rather than allocating its
+own, and `--initial-memory`/`--max-memory` match the console's four pages exactly.
 
-With [mise](https://mise.jdx.dev) — pinned in `mise.toml`, one command:
+## Build sizes
 
-```sh
-mise install          # odin dev-2026-12
-mise run build        # also: mise run test / check / verify / run
-```
+| Flags | cart.wasm |
+|---|---|
+| default (debug) | 3024 bytes |
+| `-o:speed` (what `./build.sh` uses) | **1449 bytes** |
+| `-o:speed -no-bounds-check -disable-assert` | 1449 bytes |
 
-`wasm-ld` is not a mise tool; pick whichever install path your OS has:
+Optimisation halves the binary and costs nothing here, so release builds use it.
+Dropping bounds checks and asserts doesn't shrink the module further, so it isn't
+worth the lost safety.
 
-| Platform | Command | Size |
-|---|---|---|
-| Debian / Ubuntu | `sudo apt install clang lld` | ~31 MB (lld + libLLVM) |
-| macOS | `brew install lld` | similar |
-| No root | [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) tarball, add `bin/` to `PATH` | ~190 MB |
+## Tests
 
-Any LLVM `lld` from 15 onward works; the wasi-sdk route is only attractive when
-you cannot install system packages, since none of the sysroot is used.
+Four `@(test)` procs cover the logic: deterministic world creation, particles
+staying in bounds over 1200 ticks, player clamping at all four edges, and frame
+accounting. CI runs them on every push.
 
-## Build, test, run
+Two things bit me while setting this up, both worth knowing:
 
-```sh
-./build.sh            # vet + build cart.wasm
-./build.sh test       # host-side unit tests for game/
-./build.sh run        # build, import into cart.tic, then run in TIC-80
-```
-
-Builds run with Odin's linter on:
-
-```
--vet -vet-style -vet-shadowing -vet-semicolon -vet-unused -vet-using-stmt
-```
-
-`-vet-semicolon` and `-vet-style` are the ones that keep the tree tidy —
-they reject stray semicolons and non-tab indentation. `odin strip-semicolon`
-rewrites a file in place if you inherit code that trips them.
-
-Or by hand:
-
-```sh
-odin build . -target:freestanding_wasm32 -out:cart.wasm -no-entry-point \
-  -extra-linker-flags:"--import-memory --initial-memory=262144 --max-memory=262144 \
-  -z stack-size=106496 --stack-first --no-entry"
-```
-
-## Why those linker flags
-
-TIC-80 owns the first **96 KiB** of linear memory. Every tick it copies its RAM
-into the module's memory, runs `TIC`, then copies back — so a cart that puts its
-stack or statics at address 0 corrupts the tilemap.
-
-`--stack-first` with `-z stack-size=106496` places the stack at the bottom,
-starting above the reserved region, and `--import-memory` makes the module use
-TIC-80's memory instead of allocating its own. `--initial-memory`/`--max-memory`
-match TIC-80's four pages exactly.
+- A `*_test.odin` file inside `game/` is compiled into the cartridge. That drags
+  `core:testing`, `core:os` and `core:thread` into a freestanding wasm build and
+  fails on undeclared platform constants. Tests have to live in their own
+  package, and the sibling import is `import "../game"`, not `import "game"`.
+- Host tests link with whichever `clang` is first on `PATH`. With a wasi-sdk
+  `clang` there, `odin test` hands x86 objects to `wasm-ld` and dies with
+  `unknown file type`.
 
 ## Verify without a display
 
-`verify.mjs` instantiates the module in Node with a stub `env`, fills TIC's
-96 KiB with `0xAA`, runs `BOOT` and eight ticks, then asserts:
+`node verify.mjs` instantiates the module in Node against a stub `env`, fills
+TIC-80's 96 KiB with `0xAA`, runs `BOOT` and eight ticks, then checks that the
+imports are only `env.memory` plus API functions, every string pointer lands at
+or above 98304, and nothing wrote into the reserved region.
 
-- imports are exactly `env.memory` plus API functions
-- every string pointer passed to `print`/`trace` is `>= 98304`
-- nothing wrote into the first 96 KiB
+wasm3 reports signature drift as `function signature mismatch` with no function
+name, so this harness is the difference between a two-minute fix and a rebuild
+loop.
 
-```sh
-node verify.mjs
-```
+## API coverage: 50 of 63
 
-This is the check that turns wasm3's opaque `function signature mismatch` into a
-named failure.
-
-## API coverage: 50 of 63 functions
-
-`src/api/wasm.c` links exactly 50 names for WASM carts. These exist only on the
-Lua and JavaScript lanes and **cannot be called from Odin**:
+`src/api/wasm.c` links 50 names for wasm carts. These are Lua/JS only and can't
+be called from Odin at all:
 
 ```
 fft  fftr  fftrs  ffts  vqt  vqts  vqtsw  vqtw  vqtr  vqtrs  vqtrsw  vqtrw  reset
 ```
 
-If you need an FFT-driven visualiser or a synth, this lane is closed to you —
-that is a host-side omission, not a binding gap.
+That rules out FFT-driven visuals and synth carts in any compiled language, not
+just this one.
 
 ## Signatures that differ from the C header
 
-The C template header (`templates/c/src/tic80.h`) and the actual wasm linker
-table disagree in four places. `tic80.odin` follows `wasm.c`:
+`templates/c/src/tic80.h` and the actual linker table disagree in four places.
+`tic80.odin` follows `wasm.c`:
 
-| Function | C header | What wasm actually links |
+| Function | C header | What wasm links |
 |---|---|---|
 | `fset` | returns `int32_t` | returns nothing |
 | `rrect` / `rrectb` | 6 args | `(x, y, w, h, color, radius, exponent: f32)` |
 | `pmem` | `(int32_t)` | `(i64) -> i32` |
 | `time` | integer | `f32` |
 
-Getting one of these wrong produces only `function signature mismatch` from
-wasm3, with no function name.
+## Odin gotchas
 
-## Odin-specific gotchas
+- Target is `freestanding_wasm32`, not `wasm32-freestanding`.
+- The foreign block needs `@(default_calling_convention = "c")` or the compiler
+  refuses to build for wasm.
+- `map` is a keyword, so it's exposed as `@(link_name = "map") map_ :: proc(...) ---`.
+- Export callbacks with `@(export) BOOT` and `@(export) TIC`.
+- Bool results from TIC-80's linker table are `i32`; declare them that way.
 
-- The target is **`freestanding_wasm32`**, not `wasm32-freestanding`.
-- The foreign block needs an explicit convention or the compiler refuses:
-  `@(default_calling_convention = "c") foreign env { ... }`
-- `map` is an Odin keyword, so it is exposed as
-  `@(link_name = "map") map_ :: proc(...) ---`.
-- Export callbacks with `@(export) BOOT` / `@(export) TIC`.
-- Use `i32` for `bool` returns: TIC-80's raw linker table treats them as `i`.
-- **Test files must live in a separate package.** A `*_test.odin` file inside
-  `game/` is compiled into the cartridge, which drags `core:testing` (and
-  `core:os`, `core:thread`) into a freestanding wasm build and fails. Hence
-  `tests/` as `package game_test`.
-- Host tests link with `clang`, so a wasi-sdk `clang` first on `PATH` makes
-  `odin test` try to link x86 objects with wasm-ld. Run tests with the system
-  clang ahead of any wasm toolchain.
+## Tooling
 
-## Editor and formatting
+`mise run build`, `mise run test`, `mise run check`, `mise run verify`,
+`mise run run`. `odin check . -target:freestanding_wasm32 -no-entry-point` type
+checks in about 20 ms without a linker, and that's what CI runs first.
 
-- **OLS** — `DanielGavin/ols`, the Odin language server (completion, goto,
-  hover, formatting). Vendor it under `ols.json` for per-project settings.
-- **odinfmt** — ships in the OLS repository (`./odinfmt.sh` builds it);
-  configure with `odinfmt.json`.
-- **`odin doc`** — generates docs from the source; `odin check` is the 20 ms
-  type-check used as the CI gate before linking.
+Editor support is [OLS](https://github.com/DanielGavin/ols), which also ships
+`odinfmt`; `ols.json` and `odinfmt.json` here are the settings I use. Builds run
+with `-vet-style -vet-semicolon -vet-shadowing -vet-unused -vet-using-stmt`, so
+stray semicolons and space indentation fail fast. `odin strip-semicolon` fixes
+inherited code that trips it.
 
 ## Cartridge limits
 
-240×136, 16 colors, 256 sprites + 256 tiles, 4 sound channels, **256 KiB
-compiled binary**, 96 KiB RAM shared with the console. The Odin demo leaves
-plenty of headroom; the compiler emits no runtime unless you use one.
+240×136 pixels, 16 colours, 256 sprites plus 256 map tiles, 4 sound channels,
+256 KiB of compiled binary and 96 KiB of RAM shared with the console.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The binding signatures derive from TIC-80's
-`templates/c/src/tic80.h` and `src/api/wasm.c` (MIT, © TIC-80 contributors).
+MIT. The binding signatures come from TIC-80's `templates/c/src/tic80.h` and
+`src/api/wasm.c`, both MIT.
