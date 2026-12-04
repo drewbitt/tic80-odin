@@ -9,7 +9,7 @@ with no garbage collector, no allocator and no runtime preamble.
 
 ```
 $ ./build.sh run
-built cart.wasm (1449 bytes)
+built cart.wasm (1425 bytes)
 cart cart.tic saved!
 ODIN CART BOOTED
 ```
@@ -58,13 +58,13 @@ own, and `--initial-memory`/`--max-memory` match the console's four pages exactl
 
 | Flags | cart.wasm |
 |---|---|
-| default (debug) | 3024 bytes |
-| `-o:speed` (what `./build.sh` uses) | **1449 bytes** |
-| `-o:speed -no-bounds-check -disable-assert` | 1449 bytes |
+| default (debug) | ~3.0 KiB |
+| `-o:speed` (what `./build.sh` uses) | **~1.4 KiB** |
+| `-o:speed -no-bounds-check -disable-assert` | ~1.4 KiB |
 
 Optimisation halves the binary and costs nothing here, so release builds use it.
 Dropping bounds checks and asserts doesn't shrink the module further, so it isn't
-worth the lost safety.
+worth the lost safety. Exact byte counts drift a few bytes between lld versions.
 
 ## Tests
 
