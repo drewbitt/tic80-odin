@@ -2,9 +2,9 @@
 
 [![ci](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml/badge.svg)](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml)
 
-TIC-80 cartridge template for [Odin](https://odin-lang.org). Builds a WASM
-module for the console's wasm3 runtime with no runtime, GC or allocator. The
-demo is a particle field and a player circle to replace.
+TIC-80 cartridge template for [Odin](https://odin-lang.org): a WASM module with
+no runtime, GC or allocator. The demo is a particle field and a player circle to
+replace.
 
 ```sh
 mise install
@@ -28,37 +28,22 @@ tic80.odin     TIC-80 API bindings
 game/          logic only, no console calls
 tests/         host tests for game/
 verify.mjs     headless ABI check
-build.sh       build script
-mise.toml      toolchain pins and tasks
 ```
 
 `game/` makes no console calls, so `odin test tests` runs it natively. Tests need
 their own package: a `*_test.odin` inside `game/` would be compiled into the cart.
 
-## Memory
+## Limits
 
-TIC-80 owns the first 96 KiB of linear memory and swaps its RAM around every
-tick, so the stack has to start above that region. `build.sh` passes
-`--stack-first`, `-z stack-size=106496`, `--import-memory` and the four-page
-limits. Move the stack back to address 0 and the cart overwrites the tilemap
-instead of failing loudly.
+- WASM carts link 50 of the 63 functions. `fft*`, `vqt*` and `reset` are Lua/JS
+  only, so FFT visuals and synth carts are out.
+- TIC-80 owns the first 96 KiB of linear memory and swaps it every tick, so the
+  stack has to start above it. `build.sh` handles that with `--stack-first`,
+  `-z stack-size=106496` and `--import-memory`; at address 0 the cart overwrites
+  the tilemap instead of failing.
 
-## API coverage
-
-WASM carts link 50 of the 63 functions. Missing: `fft*`, `vqt*` and `reset`,
-which are Lua/JS only.
-
-## Signatures
-
-`templates/c/src/tic80.h` disagrees with `src/api/wasm.c` in four places, and
-`tic80.odin` follows `wasm.c`.
-
-| Function | Header | Linked |
-|---|---|---|
-| `fset` | returns `int32_t` | returns nothing |
-| `rrect`, `rrectb` | 6 args | adds `radius`, `exponent: f32` |
-| `pmem` | `(int32_t)` | `(i64) -> i32` |
-| `time` | integer | `f32` |
+Signature corrections and the full list of missing functions are at the top of
+`tic80.odin`.
 
 ## License
 
