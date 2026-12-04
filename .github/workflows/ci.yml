@@ -12,35 +12,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  ci:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - uses: laytan/setup-odin@v2
+      # Reads mise.toml + mise.lock: installs Odin, wasi-sdk (wasm-ld) and TIC-80.
+      - uses: jdx/mise-action@v5
         with:
-          release: dev-2026-12
+          install_args: --locked
 
-      - name: Install clang and wasm-ld
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld
+      # Odin links host binaries with clang; the wasi-sdk one only targets wasm.
+      - name: Native clang for host tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
 
-      - name: Type-check wasm target
-        run: odin check . -target:freestanding_wasm32 -no-entry-point
+      - run: mise run check
+      - run: mise run test
+      - run: mise run build
+      - run: mise run verify
 
-      - name: Unit tests (host)
-        run: ./build.sh test
-
-      - name: Build cartridge
-        run: ./build.sh
-
-      - name: Verify ABI headlessly
-        run: node verify.mjs
-
-      - name: Upload cartridge
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
           name: cart-wasm
           path: cart.wasm

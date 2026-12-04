@@ -23,7 +23,21 @@ build() {
 
 case "${1:-build}" in
   debug) build ;;
-  test)  odin test tests "${VET[@]}" ;;
+  test)
+    # Odin links host binaries with `clang`. When the first clang on PATH is
+    # wasi-sdk's, it targets wasm and hands x86 objects to wasm-ld, so switch to
+    # the system compiler for host builds.
+    triple="$(clang -dumpmachine 2>/dev/null || true)"
+    if [[ "$triple" == *wasm* ]]; then
+      if [[ -x /usr/bin/clang ]]; then
+        PATH="/usr/bin:$PATH"
+      else
+        echo "host tests need a native clang; the first clang on PATH targets $triple" >&2
+        exit 1
+      fi
+    fi
+    odin test tests "${VET[@]}"
+    ;;
   run)
     build -o:speed
     command -v tic80 >/dev/null || { echo "tic80 not on PATH" >&2; exit 1; }

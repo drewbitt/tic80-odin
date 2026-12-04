@@ -4,11 +4,11 @@
 
 TIC-80 ships WASM starter templates for C, C++, D, Go, Nim, Rust and Zig. Odin
 wasn't on the list, so I wrote one. The demo is 96 bouncing particles and a
-player circle in a **1.4 KiB** cartridge, running on the console's wasm3 runtime
-with no garbage collector, no allocator and no runtime preamble.
+player circle in a **1.4 KiB** cartridge on the console's 240×136 screen, running
+on wasm3 with no garbage collector, no allocator and no runtime preamble.
 
 ```
-$ ./build.sh run
+$ mise install && ./build.sh run
 built cart.wasm (1425 bytes)
 cart cart.tic saved!
 ODIN CART BOOTED
@@ -16,16 +16,14 @@ ODIN CART BOOTED
 
 ## Quick start
 
-1. Install Odin `dev-2026-12` or newer. With [mise](https://mise.jdx.dev):
-   `mise install`.
-2. Put `wasm-ld` on your `PATH`. `sudo apt install clang lld` (~31 MB) or
-   `brew install lld`; without root, use a
-   [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) tarball (~190 MB)
-   and add its `bin/` to `PATH`. Any LLVM lld from 15 up works.
-3. `./build.sh run` builds, imports the module into `cart.tic` and starts TIC-80.
+```sh
+mise install     # Odin, wasi-sdk (wasm-ld) and TIC-80, from mise.lock
+./build.sh run   # build, import into cart.tic, start the console
+```
 
-`./build.sh` alone writes `cart.wasm`. `./build.sh debug` keeps bounds checks and
-asserts; `./build.sh test` runs the host tests and needs a native `clang`.
+Without mise, you need Odin `dev-2026-12`, a `wasm-ld` on `PATH`, and TIC-80
+1.4+. `./build.sh` writes `cart.wasm`; `./build.sh debug` keeps bounds checks and
+asserts; `./build.sh test` runs the host tests.
 
 ## What's in the box
 
@@ -36,9 +34,8 @@ game/game.odin        pure logic: World, tick(), bounds. No FFI, no globals
 tests/game_test.odin  @(test) procs; separate package so the cart never sees them
 verify.mjs            headless ABI check
 build.sh              build / debug / test / run
-mise.toml             pinned Odin, task runner
-ols.json              language server settings
-odinfmt.json          formatter settings
+mise.toml, mise.lock  toolchain pins, tasks, hooks
+ols.json, odinfmt.json  editor and formatter settings
 ```
 
 `game/` has no console dependency. That's what lets `odin test tests` compile and
@@ -62,25 +59,27 @@ own, and `--initial-memory`/`--max-memory` match the console's four pages exactl
 | `-o:speed` (what `./build.sh` uses) | **~1.4 KiB** |
 | `-o:speed -no-bounds-check -disable-assert` | ~1.4 KiB |
 
-Optimisation halves the binary and costs nothing here, so release builds use it.
-Dropping bounds checks and asserts doesn't shrink the module further, so it isn't
-worth the lost safety. Exact byte counts drift a few bytes between lld versions.
+Optimisation halves the binary, so release builds use it. Dropping bounds checks
+and asserts doesn't shrink the module further, so it isn't worth the lost safety.
+Byte counts drift a few bytes between lld versions.
 
 ## Tests
 
 Four `@(test)` procs cover the logic: deterministic world creation, particles
 staying in bounds over 1200 ticks, player clamping at all four edges, and frame
-accounting. CI runs them on every push.
+accounting. `mise run test` runs them; CI runs them on every push.
 
-Two things bit me while setting this up, both worth knowing:
+Two traps worth knowing:
 
 - A `*_test.odin` file inside `game/` is compiled into the cartridge. That drags
   `core:testing`, `core:os` and `core:thread` into a freestanding wasm build and
-  fails on undeclared platform constants. Tests have to live in their own
-  package, and the sibling import is `import "../game"`, not `import "game"`.
-- Host tests link with whichever `clang` is first on `PATH`. With a wasi-sdk
-  `clang` there, `odin test` hands x86 objects to `wasm-ld` and dies with
-  `unknown file type`.
+  fails on undeclared platform constants. Tests live in their own package, and
+  the sibling import is `import "../game"`, not `import "game"`.
+- Odin links host binaries with whichever `clang` is first on `PATH`. Wasm-ld's
+  companion clang only targets wasm, so `odin test` hands x86 objects to
+  `wasm-ld` and dies with `unknown file type`. `build.sh test` checks
+  `clang -dumpmachine` and switches to `/usr/bin/clang` when it sees a wasm
+  triple.
 
 ## Verify without a display
 
@@ -128,20 +127,31 @@ just this one.
 
 ## Tooling
 
-`mise run build`, `mise run test`, `mise run check`, `mise run verify`,
-`mise run run`. `odin check . -target:freestanding_wasm32 -no-entry-point` type
-checks in about 20 ms without a linker, and that's what CI runs first.
+`mise.toml` pins Odin, wasi-sdk and TIC-80, and `mise.lock` freezes the exact
+artefacts and checksums for 21 platforms, so `mise install --locked` is
+reproducible.
+
+```
+mise run check    # 20 ms type check, no linker needed
+mise run test     # host unit tests
+mise run build    # vet + optimised cart
+mise run verify   # headless ABI assertions
+mise run run      # build, import, launch
+mise run ci       # the four CI steps, in order
+```
+
+Two hooks in `mise.toml` do the fiddly parts: `enter` runs `mise install` the
+first time you `cd` in (with mise activated), and `postinstall` repairs TIC-80's
+release zip, which stores its binary without the exec bit, so mise installs it
+but never links a shim until you `chmod +x` and reshim.
 
 Editor support is [OLS](https://github.com/DanielGavin/ols), which also ships
 `odinfmt`; `ols.json` and `odinfmt.json` here are the settings I use. Builds run
 with `-vet-style -vet-semicolon -vet-shadowing -vet-unused -vet-using-stmt`, so
-stray semicolons and space indentation fail fast. `odin strip-semicolon` fixes
-inherited code that trips it.
+stray semicolons and space indentation fail fast.
 
-## Cartridge limits
-
-240×136 pixels, 16 colours, 256 sprites plus 256 map tiles, 4 sound channels,
-256 KiB of compiled binary and 96 KiB of RAM shared with the console.
+CI uses `jdx/mise-action` against the lockfile and apt's clang for the host
+tests, then uploads `cart.wasm` as an artifact.
 
 ## License
 

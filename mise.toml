@@ -1,17 +1,30 @@
 [tools]
-# Pin the compiler; `mise install` fetches it.
+# `mise install` fetches all three; `mise install --locked` honours mise.lock.
 odin = "dev-2026-12"
+"github:WebAssembly/wasi-sdk" = "wasi-sdk-34" # supplies wasm-ld and clang
+"github:nesbox/TIC-80" = "1.4.1"             # the console, for `mise run run`
+
+[hooks]
+# First `cd` into a clone installs the toolchain. Requires mise activation.
+enter = "mise install --quiet"
+# TIC-80's release zip ships the binary without the exec bit, so mise installs
+# it but never links a shim. Fix that up after any install.
+postinstall = 'f="$(mise where github:nesbox/TIC-80 2>/dev/null)/tic80"; if [ -f "$f" ]; then chmod +x "$f"; mise reshim; fi'
 
 [tasks.build]
 description = "Vet and compile cart.wasm"
 run = "./build.sh"
 
+[tasks.debug]
+description = "Unoptimised build with bounds checks and asserts"
+run = "./build.sh debug"
+
 [tasks.test]
-description = "Run the host-side tests for package game (needs a native clang)"
+description = "Host-side tests for game/ (needs a native clang)"
 run = "./build.sh test"
 
 [tasks.check]
-description = "Type-check without linking (no wasm-ld needed)"
+description = "Type-check the wasm target without linking"
 run = "odin check . -target:freestanding_wasm32 -no-entry-point"
 
 [tasks.verify]
@@ -20,5 +33,9 @@ run = "node verify.mjs"
 
 [tasks.run]
 description = "Build, import into cart.tic, and run in TIC-80"
-depends = ["build"]
-run = 'tic80 --skip --fs=. --cmd "load cart.tic & import binary cart.wasm & save cart.tic & run"'
+run = './build.sh && tic80 --skip --fs=. --cmd "load cart.tic & import binary cart.wasm & save cart.tic & run"'
+
+# Mirrors the GitHub workflow so you can run it before pushing.
+[tasks.ci]
+description = "check → test → build → verify"
+depends = ["check", "test", "build", "verify"]
