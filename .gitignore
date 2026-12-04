@@ -1,0 +1,4 @@
+cart.wasm
+*.tic
+*.wasm
+.local/
