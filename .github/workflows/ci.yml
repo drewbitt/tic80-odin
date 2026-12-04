@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: laytan/setup-odin@v2
+        with:
+          release: dev-2026-12
+
+      - name: Install wasm-ld
+        run: sudo apt-get update && sudo apt-get install -y lld
+
+      - name: Type-check
+        run: odin check . -target:freestanding_wasm32 -no-entry-point
+
+      - name: Build cartridge
+        run: ./build.sh
+
+      - name: Verify ABI
+        run: node verify.mjs
