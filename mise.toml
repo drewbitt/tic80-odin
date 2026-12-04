@@ -1,43 +1,51 @@
 [tools]
 # `mise install` fetches these; `mise install --locked` honours mise.lock.
 odin = "dev-2026-12"
-"github:WebAssembly/wasi-sdk" = "wasi-sdk-34" # wasm-ld and clang
-"github:nesbox/TIC-80" = "1.4.1"             # the console, for `mise run run`
-ols = "dev-2026-11"                          # ships odinfmt
+# Only wasm-ld goes on PATH; wasi-sdk's clang would shadow the native one
+# Odin needs for host tests.
+"github:WebAssembly/wasi-sdk" = { version = "wasi-sdk-34", filter_bins = "wasm-ld" }
+# The release zip drops the exec bit; rename_exe restores it and links a shim.
+"github:nesbox/TIC-80" = { version = "1.4.1", rename_exe = "tic80" }
+ols = "dev-2026-11"                                                     # ships odinfmt
 actionlint = "1.7.12"
 shellcheck = "0.12.0"
 wasm-tools = "1.264.0"
+watchexec = "2.8.0"                                                     # for `mise watch`
 
 [hooks]
 # First `cd` into a clone installs the toolchain. Requires mise activation.
 enter = "mise install --quiet"
-# TIC-80's release zip ships the binary without the exec bit, so mise installs
-# it but never links a shim. Fix that up after any install.
-postinstall = 'f="$(mise where github:nesbox/TIC-80 2>/dev/null)/tic80"; if [ -f "$f" ]; then chmod +x "$f"; mise reshim; fi'
 
 [tasks.build]
-description = "Vet and compile cart.wasm"
-run = "./build.sh"
+description = "Vet and compile a release cart.wasm"
+sources = ["*.odin", "game/*.odin", "build.sh"]
+outputs = ["cart.wasm"]
+run = "bash build.sh"
 
 [tasks.test]
 description = "Host-side tests for game/ (needs a native clang)"
-run = "./build.sh test"
+run = "bash build.sh test"
 
 [tasks.check]
 description = "Type-check the wasm target without linking"
-run = "odin check . -target:freestanding_wasm32 -no-entry-point"
+run = "bash build.sh check"
 
 [tasks.verify]
 description = "Instantiate the module in Node and assert the TIC-80 ABI"
 depends = ["build"]
 run = "node verify.mjs"
 
+[tasks.smoke]
+description = "Boot the cart in headless TIC-80 and fail on any console error"
+depends = ["build"]
+run = "bash build.sh smoke"
+
 [tasks.lint]
 description = "actionlint, shellcheck, and wasm-tools on the built module"
 depends = ["build"]
 run = """
 set -eu
-actionlint
+actionlint .github/workflows/*.yml
 shellcheck build.sh
 wasm-tools validate cart.wasm
 """
@@ -52,10 +60,11 @@ depends = ["build"]
 run = "node bench.mjs"
 
 [tasks.run]
-description = "Build, import into cart.tic, and run in TIC-80"
-run = './build.sh && tic80 --skip --fs=. --cmd "load cart.tic & import binary cart.wasm & save cart.tic & run"'
+description = "Open TIC-80; Ctrl+R reloads the latest cart.wasm"
+depends = ["build"]
+run = "bash build.sh run"
 
 # Mirrors the GitHub workflow minus the format check, which rewrites files.
 [tasks.ci]
-description = "check → test → lint → verify"
-depends = ["check", "test", "lint", "verify"]
+description = "check → test → lint → verify → smoke"
+depends = ["check", "test", "lint", "verify", "smoke"]

@@ -18,15 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Reads mise.toml + mise.lock: Odin, wasi-sdk (wasm-ld), TIC-80, odinfmt,
-      # actionlint, shellcheck and wasm-tools.
+      # Reads mise.toml + mise.lock. Host tests use the runner's own clang;
+      # mise exposes only wasm-ld from wasi-sdk so it can't shadow it.
       - uses: jdx/mise-action@v5
         with:
           install_args: --locked
-
-      # Odin links host binaries with clang; the wasi-sdk one only targets wasm.
-      - name: Native clang for host tests
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
 
       - name: Formatting
         run: |
@@ -37,6 +33,7 @@ jobs:
       - run: mise run test
       - run: mise run lint
       - run: mise run verify
+      - run: mise run smoke
 
       - uses: actions/upload-artifact@v7
         with:
