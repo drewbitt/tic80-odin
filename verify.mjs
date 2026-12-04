@@ -32,6 +32,13 @@ const env = new Proxy(
 const inst = new WebAssembly.Instance(mod, { env });
 const fail = [];
 for (const name of ["BOOT", "TIC"]) if (!exports.includes(name)) fail.push(`no ${name} export`);
+// TIC-80 calls these with exactly this many arguments; Odin's default
+// convention would add a hidden context pointer.
+const ARITY = { BOOT: 0, TIC: 0, BDR: 1, SCN: 1, MENU: 1 };
+for (const [name, want] of Object.entries(ARITY)) {
+  const fn = inst.exports[name];
+  if (fn && fn.length !== want) fail.push(`${name} takes ${fn.length} arg(s), want ${want} (use proc "c")`);
+}
 if (!imports.some((i) => i.name === "memory")) fail.push("memory is not imported");
 if (memory.buffer.byteLength !== 256 * 1024) {
   fail.push(`memory is ${memory.buffer.byteLength} bytes, want 262144`);

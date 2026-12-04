@@ -17,15 +17,15 @@ test_new_world_is_deterministic :: proc(t: ^testing.T) {
 @(test)
 test_particles_stay_in_bounds :: proc(t: ^testing.T) {
 	w := game.new_world()
-	no_input: game.Input
 	for _ in 0 ..< 1200 {
-		game.tick(&w, no_input)
+		game.tick(&w, {})
 	}
-	for i in 0 ..< game.COUNT {
-		p := w.particles[i]
-		// One step of overshoot is allowed before the velocity flips.
-		testing.expectf(t, p.pos.x >= 3 - 2 && p.pos.x <= 234 + 2, "particle %d x=%v", i, p.pos.x)
-		testing.expectf(t, p.pos.y >= 3 - 2 && p.pos.y <= 130 + 2, "particle %d y=%v", i, p.pos.y)
+	// One step of overshoot is allowed before the velocity flips.
+	lo := game.BOUNCE_MIN - 2
+	hi := game.BOUNCE_MAX + 2
+	for p, i in w.particles {
+		testing.expectf(t, p.pos.x >= lo.x && p.pos.x <= hi.x, "particle %d x=%v", i, p.pos.x)
+		testing.expectf(t, p.pos.y >= lo.y && p.pos.y <= hi.y, "particle %d y=%v", i, p.pos.y)
 	}
 }
 
@@ -33,24 +33,28 @@ test_particles_stay_in_bounds :: proc(t: ^testing.T) {
 test_player_clamps_to_play_area :: proc(t: ^testing.T) {
 	w := game.new_world()
 	for _ in 0 ..< 500 {
-		game.tick(&w, game.Input{left = true, up = true})
+		game.tick(&w, {.Left, .Up})
 	}
-	testing.expect_value(t, w.player.x, f32(4))
-	testing.expect_value(t, w.player.y, f32(30))
+	testing.expect_value(t, w.player, game.PLAYER_MIN)
 
 	for _ in 0 ..< 1000 {
-		game.tick(&w, game.Input{right = true, down = true})
+		game.tick(&w, {.Right, .Down})
 	}
-	testing.expect_value(t, w.player.x, f32(232))
-	testing.expect_value(t, w.player.y, f32(130))
+	testing.expect_value(t, w.player, game.PLAYER_MAX)
+}
+
+@(test)
+test_input_matches_gamepad_bits :: proc(t: ^testing.T) {
+	testing.expect_value(t, transmute(u8)game.Input{.Up}, 0b0000_0001)
+	testing.expect_value(t, transmute(u8)game.Input{.Right}, 0b0000_1000)
+	testing.expect_value(t, transmute(u8)game.Input{.Y}, 0b1000_0000)
 }
 
 @(test)
 test_frame_advances_once_per_tick :: proc(t: ^testing.T) {
 	w := game.new_world()
-	no_input: game.Input
 	for i in 1 ..= 7 {
-		game.tick(&w, no_input)
+		game.tick(&w, {})
 		testing.expect_value(t, w.frame, i32(i))
 	}
 }

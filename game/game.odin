@@ -1,14 +1,22 @@
 package game
 
 // Pure logic: no FFI, no console calls, no globals, so it runs natively.
+// Procs are contextless so the cart's "c" exports can call them directly.
 
-Vec2 :: struct {
-	x, y: f32,
-}
+Vec2 :: [2]f32
 
-Input :: struct {
-	up, down, left, right: bool,
+// Bit order matches TIC-80's gamepad byte and btn() ids 0-7.
+Button :: enum u8 {
+	Up,
+	Down,
+	Left,
+	Right,
+	A,
+	B,
+	X,
+	Y,
 }
+Input :: bit_set[Button;u8]
 
 Particle :: struct {
 	pos, vel: Vec2,
@@ -17,6 +25,10 @@ Particle :: struct {
 
 COUNT :: 96
 SPEED :: f32(2.0)
+PLAYER_MIN :: Vec2{4, 30}
+PLAYER_MAX :: Vec2{232, 130}
+BOUNCE_MIN :: Vec2{3, 3}
+BOUNCE_MAX :: Vec2{234, 130}
 
 World :: struct {
 	particles: [COUNT]Particle,
@@ -25,8 +37,7 @@ World :: struct {
 }
 
 // Deterministic layout so tests and carts agree.
-new_world :: proc() -> World {
-	w: World
+new_world :: proc "contextless" () -> (w: World) {
 	w.player = {120, 68}
 	for &p, i in w.particles {
 		p = {
@@ -35,23 +46,23 @@ new_world :: proc() -> World {
 			color = i8(1 + i % 15),
 		}
 	}
-	return w
+	return
 }
 
-// Advance one frame. Bounds are the TIC-80 play area minus a small margin.
-tick :: proc(w: ^World, input: Input) {
-	if input.left do w.player.x -= SPEED
-	if input.right do w.player.x += SPEED
-	if input.up do w.player.y -= SPEED
-	if input.down do w.player.y += SPEED
-	w.player.x = clamp(w.player.x, 4, 232)
-	w.player.y = clamp(w.player.y, 30, 130)
+tick :: proc "contextless" (w: ^World, input: Input) {
+	dir: Vec2
+	if .Left in input do dir.x -= 1
+	if .Right in input do dir.x += 1
+	if .Up in input do dir.y -= 1
+	if .Down in input do dir.y += 1
+	w.player += dir * SPEED
+	w.player.x = clamp(w.player.x, PLAYER_MIN.x, PLAYER_MAX.x)
+	w.player.y = clamp(w.player.y, PLAYER_MIN.y, PLAYER_MAX.y)
 
 	for &p in w.particles {
-		p.pos.x += p.vel.x
-		p.pos.y += p.vel.y
-		if p.pos.x < 3 || p.pos.x > 234 do p.vel.x = -p.vel.x
-		if p.pos.y < 3 || p.pos.y > 130 do p.vel.y = -p.vel.y
+		p.pos += p.vel
+		if p.pos.x < BOUNCE_MIN.x || p.pos.x > BOUNCE_MAX.x do p.vel.x = -p.vel.x
+		if p.pos.y < BOUNCE_MIN.y || p.pos.y > BOUNCE_MAX.y do p.vel.y = -p.vel.y
 	}
 
 	w.frame += 1

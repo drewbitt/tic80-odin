@@ -17,5 +17,6 @@ for (let i = 0; i < ticks; i++) exports.TIC();
 const ns = Number(process.hrtime.bigint() - start);
 
 const perTick = ns / ticks;
+const frameNs = 1e9 / 60;
 console.log(`${ticks} ticks in ${(ns / 1e6).toFixed(1)} ms`);
-console.log(`${(perTick / 1000).toFixed(2)} µs per tick, ${((perTick / 1e6) * 60 * 100).toFixed(2)}% of a 60 fps budget`);
+console.log(`${(perTick / 1000).toFixed(2)} µs per tick, ${((perTick / frameNs) * 100).toFixed(3)}% of a 60 fps frame`);
