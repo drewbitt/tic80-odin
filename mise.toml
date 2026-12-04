@@ -19,10 +19,6 @@ postinstall = 'f="$(mise where github:nesbox/TIC-80 2>/dev/null)/tic80"; if [ -f
 description = "Vet and compile cart.wasm"
 run = "./build.sh"
 
-[tasks.debug]
-description = "Unoptimised build with bounds checks and asserts"
-run = "./build.sh debug"
-
 [tasks.test]
 description = "Host-side tests for game/ (needs a native clang)"
 run = "./build.sh test"

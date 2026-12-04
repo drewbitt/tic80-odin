@@ -1,13 +1,8 @@
-// Verify a TIC-80 WASM cart without a display.
+// Verify a TIC-80 WASM cart without a display: node verify.mjs [cart.wasm]
 //
-//   node verify.mjs [cart.wasm]
-//
-// Instantiates the module against a stub `env`, fills TIC-80's reserved first
-// 96 KiB with 0xAA, runs BOOT plus a few ticks, and asserts the ABI contract:
-//   - the module imports env.memory and only TIC-80 API functions
-//   - it exports BOOT/TIC
-//   - string pointers handed to print/trace sit above 96 KiB
-//   - nothing wrote into the reserved region
+// Instantiates against a stub env with TIC-80's first 96 KiB poisoned, runs BOOT
+// and eight ticks, then asserts imports, exports, memory size, string pointers
+// and that nothing wrote into the reserved region.
 import { readFileSync } from "node:fs";
 
 const path = process.argv[2] ?? "cart.wasm";

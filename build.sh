@@ -1,17 +1,8 @@
 #!/usr/bin/env bash
-# Build the cart, run the host tests, or launch it in TIC-80.
-#
-#   ./build.sh          # vet + optimised build (cart.wasm, ~1.4 KiB)
-#   ./build.sh debug    # unoptimised build with bounds checks and asserts
-#   ./build.sh test     # host-side tests for the game package (needs clang)
-#   ./build.sh run      # build, import into cart.tic, run in TIC-80
+# ./build.sh [build|debug|test|run] — compiles cart.wasm and drives TIC-80.
 set -euo pipefail
 cd "$(dirname "$0")"
-
-command -v odin >/dev/null || {
-  echo "odin not on PATH — run: mise install" >&2
-  exit 1
-}
+command -v odin >/dev/null || { echo "odin not on PATH — run: mise install" >&2; exit 1; }
 
 VET=(-vet -vet-style -vet-shadowing -vet-semicolon -vet-unused -vet-using-stmt)
 WASM=(
@@ -29,17 +20,10 @@ build() {
 case "${1:-build}" in
   debug) build ;;
   test)
-    # Odin links host binaries with `clang`. When the first clang on PATH is
-    # wasi-sdk's, it targets wasm and hands x86 objects to wasm-ld, so switch to
-    # the system compiler for host builds.
-    triple="$(clang -dumpmachine 2>/dev/null || true)"
-    if [[ "$triple" == *wasm* ]]; then
-      if [[ -x /usr/bin/clang ]]; then
-        PATH="/usr/bin:$PATH"
-      else
-        echo "host tests need a native clang; the first clang on PATH targets $triple" >&2
-        exit 1
-      fi
+    # wasi-sdk's clang only targets wasm; Odin needs a native one for host tests.
+    if [[ "$(clang -dumpmachine 2>/dev/null)" == *wasm* ]]; then
+      [[ -x /usr/bin/clang ]] || { echo "host tests need a native clang" >&2; exit 1; }
+      PATH="/usr/bin:$PATH"
     fi
     odin test tests "${VET[@]}"
     ;;

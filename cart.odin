@@ -1,8 +1,6 @@
 package cart
 
-// The cartridge shim: maps TIC-80 callbacks and the API onto the pure logic in
-// package game. Nothing here is host-testable by design — keep this file thin
-// and put decisions in game/.
+// Cartridge shim: TIC-80 callbacks and drawing. Decisions live in game/.
 
 import "game"
 
@@ -24,9 +22,7 @@ draw :: proc(w: ^game.World) {
 	print("ODIN / TIC-80", 10, 10, 12, 0, 1, 0)
 
 	circ(i32(w.player.x), i32(w.player.y), 3, 12)
-
-	for i in 0 ..< game.COUNT {
-		p := w.particles[i]
+	for p in w.particles {
 		circ(i32(p.pos.x), i32(p.pos.y), 1, p.color)
 	}
 }
@@ -35,7 +31,5 @@ draw :: proc(w: ^game.World) {
 TIC :: proc() {
 	game.tick(&world, read_input())
 	draw(&world)
-	if world.frame == 300 {
-		exit()
-	}
+	if world.frame == 300 do exit()
 }
