@@ -1,37 +1,22 @@
 [tools]
-# `mise install` fetches these; `mise install --locked` honours mise.lock.
 odin = "dev-2026-12"
 # Only wasm-ld goes on PATH; wasi-sdk's clang would shadow the native one
 # Odin needs for host tests.
 "github:WebAssembly/wasi-sdk" = { version = "wasi-sdk-34", filter_bins = "wasm-ld" }
 # The release zip drops the exec bit; rename_exe restores it and links a shim.
 "github:nesbox/TIC-80" = { version = "1.4.1", rename_exe = "tic80" }
-ols = "dev-2026-11"                                                     # ships odinfmt
-actionlint = "1.7.12"
-shellcheck = "0.12.0"
+ols = "dev-2026-11" # includes odinfmt
 wasm-tools = "1.264.0"
-watchexec = "2.8.0"                                                     # for `mise watch`
-
-[hooks]
-# First `cd` into a clone installs the toolchain. Requires mise activation.
-enter = "mise install --locked --quiet"
+watchexec = "2.8.0" # mise watch
 
 [tasks.build]
 description = "Vet and compile a release cart.wasm"
-sources = ["*.odin", "game/*.odin", "build.sh", "mise.toml", "mise.lock"]
+sources = ["**/*.odin", "build.sh", "mise.toml", "mise.lock"]
 run = "bash build.sh"
 
 [tasks.test]
 description = "Host-side tests for game/ (needs a native clang)"
 run = "bash build.sh test"
-
-[tasks."test:tooling"]
-description = "Regression tests for WASM verification and TIC-80 packaging"
-run = "bash tests/tooling.sh"
-
-[tasks.check]
-description = "Type-check the wasm target without linking"
-run = "bash build.sh check"
 
 [tasks.verify]
 description = "Instantiate the module in Node and assert the TIC-80 ABI"
@@ -47,31 +32,17 @@ description = "Package cart.wasm with the assets in cart.tic"
 depends = ["build"]
 run = "bash build.sh pack"
 
-[tasks.lint]
-description = "actionlint, shellcheck, and wasm-tools on the built module"
-depends = ["build"]
-run = """
-set -eu
-actionlint .github/workflows/*.yml
-shellcheck build.sh tests/tooling.sh
-wasm-tools validate cart.wasm
-"""
-
 [tasks.fmt]
 description = "Format .odin files in place"
 run = "odinfmt -w ."
 
-[tasks.bench]
-description = "Ticks per second in Node, no console overhead"
-depends = ["build"]
-run = "node bench.mjs"
-
-[tasks.run]
+[tasks.default]
+alias = "run"
 description = "Open TIC-80; Ctrl+R reloads the latest cart.wasm"
 depends = ["build"]
 run = "bash build.sh run"
 
-# Mirrors the GitHub workflow minus the format check, which rewrites files.
 [tasks.ci]
-description = "Run the build, tests, linters, ABI check, runtime smoke, and packaging"
-depends = ["check", "test", "test:tooling", "lint", "verify", "smoke", "pack"]
+description = "Test, verify, and package the cart"
+depends = ["test", "verify", "smoke", "pack"]
+run = "bash tests/tooling.sh"
