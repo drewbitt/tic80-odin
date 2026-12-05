@@ -60,7 +60,6 @@ need_pack_tools() {
 pack() {
   local prepare out
   local -a expected=('cart.wasm imported :)' 'cart cart.tic saved!' 'cart cart.tic loaded!' 'verified.binary exported :)')
-  wasm_size "$stage/cart.wasm" >/dev/null
   if [[ -f cart.tic ]]; then
     cp cart.tic "$stage/assets.tic"
     prepare='load assets.tic'
@@ -96,12 +95,19 @@ publish_wasm() (
 )
 
 publish_cart() (
+  local mode=$1
   need_pack_tools
   if [[ ! -f cart.wasm ]]; then
     publish_wasm "${RELEASE[@]}"
   fi
   make_stage
   cp cart.wasm "$stage/cart.wasm"
+  wasm_size "$stage/cart.wasm" >/dev/null
+  if [[ $mode == pack ]]; then
+    command -v node >/dev/null || die 'Packing a shareable cart requires Node.js on PATH.'
+    # A rebuild can replace cart.wasm while packing. Verify the staged copy.
+    "$timeout_cmd" -k 5 30 node verify.mjs "$stage/cart.wasm"
+  fi
   pack
   mv -f "$stage/cart.tic" cart.tic
   echo 'packed cart.tic'
@@ -126,10 +132,10 @@ case "${1:-build}" in
   debug) publish_wasm "${DEBUG[@]}" ;;
   check) need odin; odin check . "${TARGET[@]}" "${VET[@]}" ;;
   test) need odin; odin test tests "${VET[@]}" ;;
-  pack) publish_cart ;;
+  pack) publish_cart pack ;;
   smoke) smoke ;;
   run)
-    publish_cart
+    publish_cart run
     # --keepcmd replays the command on every Ctrl+R, picking up a fresh cart.wasm.
     exec tic80 --skip --fs=. --keepcmd --cmd "load cart.tic & import binary cart.wasm & run"
     ;;

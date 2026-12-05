@@ -28,7 +28,7 @@ description = "Build and run a temporary smoke cart in headless TIC-80"
 run = "bash build.sh smoke"
 
 [tasks.pack]
-description = "Package cart.wasm with the assets in cart.tic"
+description = "Verify cart.wasm and package it with the assets in cart.tic"
 depends = ["build"]
 run = "bash build.sh pack"
 
@@ -44,5 +44,5 @@ run = "bash build.sh run"
 
 [tasks.ci]
 description = "Test, verify, and package the cart"
-depends = ["test", "verify", "smoke", "pack"]
+depends = ["test", "smoke", "pack"]
 run = "bash tests/tooling.sh"

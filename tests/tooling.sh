@@ -25,6 +25,10 @@ verify_fails() {
 
 write_wasm "$memory" '(import "env" "pmem" (func (param i32 i64) (result i32)))' "$tic"
 node verify.mjs "$work/cart.wasm"
+write_wasm "$memory" \
+  '(func (export "BOOT") i32.const 0xff80 i32.load i32.const 0xff84 i32.load i32.or i32.const 0xff88 i32.load i32.or if unreachable end)' \
+  "$tic"
+node verify.mjs "$work/cart.wasm"
 verify_fails 'Unsupported TIC-80 import env.unknown' "$memory" \
   '(import "env" "unknown" (func))' "$tic"
 verify_fails 'env.pmem has signature i(ii), expected i(iI)' "$memory" \
@@ -33,10 +37,11 @@ verify_fails 'min and max of 4 pages' '(import "env" "memory" (memory 3 4))' "$t
 verify_fails 'TIC has i(), expected v()' "$memory" '(func (export "TIC") (result i32) i32.const 0)'
 verify_fails 'BDR has v(f), expected v(i)' "$memory" "$tic" '(func (export "BDR") (param f32))'
 verify_fails 'overwrote TIC-80' "$memory" '(func (export "TIC") i32.const 0 i32.const 0 i32.store8)'
+verify_fails 'overwrote TIC-80' "$memory" '(func (export "TIC") i32.const 0xff80 i32.const 1 i32.store8)'
 verify_fails 'invalid string pointer 262144' "$memory" '(import "env" "trace" (func (param i32 i32)))' \
   '(func (export "TIC") i32.const 262144 i32.const 0 call 0)'
 
-cp build.sh "$work"
+cp build.sh verify.mjs "$work"
 cd "$work"
 write_wasm "$memory" "$tic"
 bash build.sh pack
@@ -48,6 +53,13 @@ if cmp -s cart.tic original.tic; then
   exit 1
 fi
 cp cart.tic updated.tic
+
+write_wasm "$memory" '(import "env" "unknown" (func))' '(func (export "TIC") call 0)'
+if out=$(bash build.sh pack 2>&1) || ! grep -Fq 'Unsupported TIC-80 import env.unknown' <<<"$out"; then
+  printf 'expected pack to reject an unknown import\n%s\n' "$out" >&2
+  exit 1
+fi
+cmp cart.tic updated.tic
 
 # TIC-80 exits 0 even if an import fails. Make the real CLI import a missing file.
 real_tic80=$(command -v tic80)

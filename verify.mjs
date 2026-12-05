@@ -67,6 +67,8 @@ const FUNCTION_KIND = 0;
 const MEMORY_KIND = 2;
 const MEMORY_PAGES = 4;
 const RESERVED_BYTES = 96 * 1024;
+const INPUT_ADDRESS = 0xff80;
+const INPUT_BYTES = 12; // Four bytes each for gamepads, mouse, and keyboard.
 // Match build.sh and leave one byte below TIC-80 1.4.1's cart save boundary.
 const MAX_WASM_SIZE = 256 * 1024 - 1;
 
@@ -188,6 +190,8 @@ try {
   const ram = new Uint8Array(memory.buffer);
   const reserved = ram.subarray(0, RESERVED_BYTES);
   reserved.fill(0xaa);
+  reserved.fill(0, INPUT_ADDRESS, INPUT_ADDRESS + INPUT_BYTES);
+  const expectedRam = reserved.slice();
 
   const env = Object.fromEntries(Array.from(api.keys(), (name) => [name, () => 0]));
   env.memory = memory;
@@ -203,7 +207,7 @@ try {
   const { exports } = new WebAssembly.Instance(module, { env });
   exports.BOOT?.();
   for (let i = 0; i < 8; i++) exports.TIC();
-  if (reserved.some((byte) => byte !== 0xaa)) {
+  if (reserved.some((byte, i) => byte !== expectedRam[i])) {
     throw new Error("Cart overwrote TIC-80's reserved first 96 KiB");
   }
   console.log("verify: ABI and 8 ticks OK");

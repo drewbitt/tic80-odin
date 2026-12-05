@@ -34,9 +34,10 @@ TIC-80 opens the demo. Move the ring with the arrow keys.
 `mise run test` runs the game tests with native Clang. `mise run ci` also
 checks the WASM ABI with Node.js, runs TIC-80 headlessly, and packages the cart.
 
-`mise run pack` builds and verifies a shareable `cart.tic` using the assets
-you saved in TIC-80. Add `!cart.tic` after `*.tic` in `.gitignore` to track
-the cartridge with your art. GitHub Actions uploads `cart.tic` and `cart.wasm`.
+`mise run pack` uses Node.js to check the WASM ABI and sample eight ticks before
+packaging `cart.tic` with your saved assets. It compares the saved WASM
+byte-for-byte with the verified build. Add `!cart.tic` after `*.tic` in
+`.gitignore` to track the cart with your art. CI uploads `cart.tic` and `cart.wasm`.
 
 For bounds checks and asserts, use `./build.sh debug` followed by `./build.sh run`.
 
