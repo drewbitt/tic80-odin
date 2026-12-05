@@ -2,27 +2,43 @@
 
 [![ci](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml/badge.svg)](https://github.com/drewbitt/tic80-odin/actions/workflows/ci.yml)
 
-Freestanding Odin WASM cartridge for stock TIC-80 1.4.1. Move the ring with the arrow keys.
+An Odin game template for stock TIC-80 1.4.1. Start with a small playable cart,
+then replace the demo with your own game. The template includes TIC-80 bindings,
+native game tests, and a build-and-reload workflow.
+
+## Start a project
+
+Create a repository from the template, clone it, and run these commands in its
+root after installing mise. [Use this template](https://github.com/drewbitt/tic80-odin/generate) · [Install mise](https://mise.jdx.dev/getting-started.html)
+
+On macOS, install GNU coreutils for `gtimeout`.
 
 ```sh
 mise trust mise.toml
 mise install --locked
-mise run               # Build and open TIC-80
-mise watch build       # Rebuild on save in a second terminal
+mise run
 ```
 
-Edit `cart.odin` for drawing and `game/game.odin` for game logic. Press Ctrl+R
-in TIC-80 after a rebuild. Save in TIC-80 with Ctrl+S first if you edited assets.
-On macOS, packing and running need `gtimeout` from GNU coreutils.
+TIC-80 opens the demo. Move the ring with the arrow keys.
 
-- `mise run pack` builds `cart.tic` for sharing and verifies its embedded WASM.
-  It preserves the assets in an existing `cart.tic`. Adjust `.gitignore` to
-  commit the cartridge with your art.
-- `mise run test` runs the native game tests with Clang. `mise run ci` also
-  checks the WASM ABI, runs the cart headlessly, and packages it. CI uses Node.js
-  and uploads both `cart.tic` and `cart.wasm`.
-- `./build.sh debug` keeps bounds checks and asserts. `./build.sh run` uses
-  that build. The tool versions for a manual setup are in `mise.toml`.
+## Make it yours
+
+- Edit `cart.odin` for input and drawing, `game/game.odin` for game logic, and
+  `tests/` for native tests. Keep the `TIC80_SMOKE` hooks for CI's headless run.
+- Run `mise watch build` in a second terminal to rebuild on save. Press Ctrl+R
+  in TIC-80 after a rebuild. Use Ctrl+S first when you edit sprites, maps, or
+  sound in TIC-80.
+
+## Test and share
+
+`mise run test` runs the game tests with native Clang. `mise run ci` also
+checks the WASM ABI with Node.js, runs TIC-80 headlessly, and packages the cart.
+
+`mise run pack` builds and verifies a shareable `cart.tic` using the assets
+you saved in TIC-80. Add `!cart.tic` after `*.tic` in `.gitignore` to track
+the cartridge with your art. GitHub Actions uploads `cart.tic` and `cart.wasm`.
+
+For bounds checks and asserts, use `./build.sh debug` followed by `./build.sh run`.
 
 ## WASM limits
 
@@ -35,8 +51,6 @@ On macOS, packing and running need `gtimeout` from GNU coreutils.
 - Export `TIC` and any optional callbacks (`BOOT`, `BDR`, `SCN`, `MENU`) as
   `proc "c"`. They can call `"contextless"` game logic directly.
 
-`node verify.mjs [cart.wasm]` checks signatures and samples eight ticks. Adjust
-its RAM guard if your cart writes directly to TIC-80 memory. Keep the
-`TIC80_SMOKE` block in `TIC` when replacing the demo so CI can finish its run.
+Adjust the RAM guard in `verify.mjs` if your game writes directly to TIC-80 memory.
 
-MIT.
+[MIT](LICENSE)
